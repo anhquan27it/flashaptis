@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&display=swap" rel="stylesheet">
-  <script>try{if(localStorage.getItem("flashaptis:theme")==='"dark"')document.documentElement.dataset.theme="dark"}catch(e){}</script>
+  <script>try{if(localStorage.getItem("flashaptis:theme")==='"dark"')document.documentElement.dataset.theme="dark";if(location.protocol!=="file:"&&/\/index\.html$/i.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/i,"")+location.search+location.hash);}catch(e){}</script>
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="assets/js/core/fx.js"></script>
 </head>
