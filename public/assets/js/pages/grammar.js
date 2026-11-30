@@ -185,6 +185,24 @@
     const nextLv = !next ? INDEX[INDEX.indexOf(L) + 1] : null;
     const isDone = () => !!done()[t.id];
     const secs = t.sections.filter((s) => s.items.length);
+    const vid = (window.FA_GRAMMAR_VIDEOS || {})[t.id] || null;
+    const vidHTML = vid ? `
+      <section class="card gr-sec gr-video" id="sec-video">
+        <div class="gr-vid-head">
+          <h2>🎬 Video ngắn minh họa</h2>
+          ${vid.duration ? `<span class="pill gray">⏱ ${esc(vid.duration)}</span>` : ""}
+        </div>
+        <div class="gr-vid-frame">
+          <iframe src="https://www.youtube.com/embed/${encodeURIComponent(vid.id)}?rel=0" title="${esc(vid.title)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+        </div>
+        <div class="gr-vid-credit">
+          <div class="gr-vid-title">${esc(vid.title)}</div>
+          <div class="gr-vid-meta">
+            <span>Nguồn tác giả: <a href="${esc(vid.authorUrl || ("https://www.youtube.com/watch?v=" + vid.id))}" target="_blank" rel="noopener"><b>${esc(vid.author)}</b></a> (YouTube)</span>
+            <a class="gr-vid-ext" href="https://www.youtube.com/watch?v=${encodeURIComponent(vid.id)}" target="_blank" rel="noopener">Xem gốc trên YouTube ↗</a>
+          </div>
+        </div>
+      </section>` : "";
     app.innerHTML = `
       <div class="page"><div class="container gr-wrap">
         <div class="crumbs"><a href="#">Ngữ pháp</a> / <a href="#${L.lv.toLowerCase()}">${esc(L.lv)}</a> / ${t.n}. ${esc(t.title)}</div>
@@ -193,6 +211,7 @@
             <div class="gr-toc-in">
               <b>${esc(L.lv)} · Chủ điểm ${t.n}/${ts.length}</b>
               ${secs.map((s, k) => `<a href="#${t.id}" data-sec="${k}">${secIcon(s.h)} ${esc(titleCase(s.h.replace(/\s*\(.*\)$/, "")) || "Nội dung")}</a>`).join("")}
+              ${vid ? `<a href="#${t.id}" data-sec="video">🎬 Video ngắn</a>` : ""}
             </div>
           </aside>
           <article class="gr-article">
@@ -206,6 +225,7 @@
                 ${s.items.map((it) => itemHTML(it, ctx)).join("")}
               </section>`;
             }).join("")}
+            ${vidHTML}
             <div class="card gr-end">
               <button class="btn ${isDone() ? "btn-green" : "btn-primary"} btn-lg" id="doneBtn">${isDone() ? "✓ Đã học chủ điểm này" : "✅ Đánh dấu đã học"}</button>
               <div class="row">

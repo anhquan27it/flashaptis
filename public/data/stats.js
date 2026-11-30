@@ -8,5 +8,5 @@ window.FA_STATS = {
   writingTests: 28,
   speakingTests: 30,
   mockTests: 10,
-  vocabCards: 9642,
+  vocabCards: 9522,
 };

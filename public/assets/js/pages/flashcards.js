@@ -2,20 +2,17 @@
 (function () {
   const FA = window.FA, esc = FA.esc;
   const app = document.getElementById("app");
-  /* Bộ thẻ:
-     - Bộ cơ bản (data/vocab.js, FA_VOCAB) — luôn có sẵn.
-     - Bộ lớn (CEFR A1–C2, 23 chủ đề Aptis): chỉ có danh mục (data/vocab-index.js, FA_VOCAB_INDEX: tên, số thẻ, file);
-       nội dung data/vocab/<id>.js chỉ tải khi mở bộ đó (máy yếu không phải tải ~2,5 MB một lúc). Đã tải → FA_VOCAB_DECKS[id]. */
-  const BASIC = window.FA_VOCAB || [];
+  /* Bộ thẻ (CEFR A1–C2, 23 chủ đề Aptis): chỉ có danh mục (data/vocab-index.js, FA_VOCAB_INDEX: tên, số thẻ, file);
+     nội dung data/vocab/<id>.js chỉ tải khi mở bộ đó (máy yếu không phải tải ~2,5 MB một lúc). Đã tải → FA_VOCAB_DECKS[id]. */
   const INDEX = window.FA_VOCAB_INDEX || [];
   const SECTIONS = [
     ["cefr", "Từ vựng theo cấp độ CEFR (A1 → C2)", "Học theo trình độ: bắt đầu từ bậc thấp hơn mục tiêu một bậc. Mỗi từ có nghĩa, loại từ, cách dùng và 2 câu ví dụ. Bộ lớn — bật “Chỉ từ chưa thuộc” để học dần từng đợt."],
     ["topic", "Từ vựng theo chủ đề Aptis", "Chủ đề hay gặp trong Speaking & Writing, mỗi chủ đề 200 từ — kèm cấu trúc/cách dùng và 2 câu ví dụ."],
   ];
   const loadedDecks = () => window.FA_VOCAB_DECKS || {};
-  const metaOf = (id) => BASIC.find((d) => d.id === id) || INDEX.find((d) => d.id === id) || null;
-  const getDeck = (id) => BASIC.find((d) => d.id === id) || loadedDecks()[id] || null;
-  const allLoaded = () => BASIC.concat(Object.values(loadedDecks()));
+  const metaOf = (id) => INDEX.find((d) => d.id === id) || null;
+  const getDeck = (id) => loadedDecks()[id] || null;
+  const allLoaded = () => Object.values(loadedDecks());
   const loading = {};
   function loadDeck(id) {
     if (getDeck(id)) return Promise.resolve(getDeck(id));
@@ -98,9 +95,11 @@
     if (!deck.cards.length) return viewStarEmpty();
     if (mode === "quiz") return viewQuiz(deck);
     // #bộ/list/từ → mở thẳng danh sách từ, lọc sẵn theo từ (từ ô tra nhanh ở trang bộ thẻ)
+    // riêng #starred (Từ đã lưu) mặc định mở danh sách từ trước để xem, bấm nút "Học Flashcard" mới bắt đầu lật thẻ
     let q = "";
     try { q = decodeURIComponent(arg || ""); } catch (e) {}
-    viewStudy(deck, mode === "list" ? { list: true, search: q } : null);
+    const openList = mode === "list" || (deckId === STAR_ID && mode !== "study");
+    viewStudy(deck, openList ? { list: true, search: q } : null);
   }
   window.addEventListener("hashchange", route);
 
@@ -112,9 +111,8 @@
     const knownBy = {};
     Object.keys(K).forEach((k) => { const id = k.slice(0, k.indexOf("|")); knownBy[id] = (knownBy[id] || 0) + 1; });
     const kOf = (d) => Math.min(deckSize(d), knownBy[d.id] || 0);
-    const ALL = BASIC.concat(INDEX);
-    const total = ALL.reduce((n, d) => n + deckSize(d), 0);
-    const k = ALL.reduce((n, d) => n + kOf(d), 0);
+    const total = INDEX.reduce((n, d) => n + deckSize(d), 0);
+    const k = INDEX.reduce((n, d) => n + kOf(d), 0);
     const percent = total ? Math.round((k / total) * 100) : 0;
     const starKeys = Object.keys(starred());
     const starCount = starKeys.length;
@@ -151,13 +149,10 @@
         </div>
         <input class="inp mb-2" id="allSearch" value="${esc(deckSearch)}" placeholder="🔍 Tra nhanh trong ${total.toLocaleString("vi-VN")} từ (tiếng Anh hoặc nghĩa tiếng Việt)…">
         <div id="allRes"></div>
-        <h2 class="mt-3 mb-1">Từ vựng cơ bản</h2>
-        <p class="muted mb-2" style="font-size:.92rem">Từ vựng nền tảng, có phiên âm — học trước nếu bạn mới bắt đầu.</p>
-        <div class="grid grid-4">${BASIC.map(deckCard).join("")}</div>
-        ${SECTIONS.map(([sec, title, sub]) => {
+        ${SECTIONS.map(([sec, title, sub], idx) => {
           const list = INDEX.filter((d) => d.section === sec);
           return list.length ? `
-        <h2 class="mt-4 mb-1">${esc(title)}</h2>
+        <h2 class="${idx === 0 ? "mt-3" : "mt-4"} mb-1">${esc(title)}</h2>
         <p class="muted mb-2" style="font-size:.92rem">${esc(sub)} · ${list.reduce((n, d) => n + d.n, 0).toLocaleString("vi-VN")} từ</p>
         <div class="grid grid-4">${list.map(deckCard).join("")}</div>` : "";
         }).join("")}
@@ -283,6 +278,11 @@
       app.querySelectorAll("[data-star]").forEach((b) => (b.onclick = () => {
         const c = rows[+b.dataset.star];
         toggleStar(did(deck, c), c.w);
+        if (deck.id === STAR_ID) {
+          deck.cards = starDeck().cards;
+          build();
+          if (!deck.cards.length) return viewStarEmpty();
+        }
         redrawKeepScroll();
       }));
       app.querySelectorAll("[data-kn]").forEach((b) => (b.onclick = () => {
@@ -356,18 +356,26 @@
     function shell(inner) {
       return `<div class="page"><div class="container narrow">
         <div class="crumbs"><a href="#">← Bộ thẻ</a> / ${esc(deck.name)}</div>
-        <div class="row mb-2"><h1 class="page-title mb-0" style="font-size:1.8rem">${deck.emoji} ${esc(deck.name)}</h1><div class="spacer"></div><a class="btn btn-outline btn-sm" href="#${deck.id}/quiz">Kiểm tra nhanh</a></div>
+        <div class="row mb-2" style="gap:8px">
+          <h1 class="page-title mb-0" style="font-size:1.8rem">${deck.emoji} ${esc(deck.name)}</h1>
+          <div class="spacer"></div>
+          ${showList ? `<button type="button" class="btn btn-primary btn-sm" id="startFlashcardBtn">🃏 Học Flashcard (${deck.cards.length})</button>` : ""}
+          <a class="btn btn-outline btn-sm" href="#${deck.id}/quiz">Kiểm tra nhanh</a>
+        </div>
         <div class="tabs">
+          ${deck.id === STAR_ID ? `<button class="tab ${showList ? "active" : ""}" id="listTab">📖 Danh sách từ (${deck.cards.length})</button>` : ""}
           <button class="tab ${!showList && !reverse ? "active" : ""}" data-rev="0">Anh → Việt</button>
           <button class="tab ${!showList && reverse ? "active" : ""}" data-rev="1">Việt → Anh</button>
           <button class="tab ${!showList && onlyNew ? "active" : ""}" id="onlyNew">Chỉ từ chưa thuộc</button>
           <button class="tab ${!showList && shuffleOn ? "active" : ""}" id="shufTab" title="Bật: thẻ ra ngẫu nhiên · Tắt: theo thứ tự trong bộ">🔀 Trộn thẻ${shuffleOn ? "" : ": tắt"}</button>
-          <button class="tab ${showList ? "active" : ""}" id="listTab">📖 Danh sách từ (${deck.cards.length})</button>
+          ${deck.id !== STAR_ID ? `<button class="tab ${showList ? "active" : ""}" id="listTab">📖 Danh sách từ (${deck.cards.length})</button>` : ""}
         </div>
         ${inner}
       </div></div>`;
     }
     function bindTop() {
+      const sf = app.querySelector("#startFlashcardBtn");
+      if (sf) sf.onclick = () => { showList = false; build(); draw(); };
       app.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = () => { showList = false; reverse = b.dataset.rev === "1"; draw(); }));
       const on = app.querySelector("#onlyNew");
       if (on) on.onclick = () => { showList = false; onlyNew = !onlyNew; build(); draw(); };

@@ -166,7 +166,14 @@
 
   /* tính lộ trình từ dữ liệu đang có trên trang (cần đủ 5 ngân hàng đề global) — null nếu trang không nạp đề */
   function fromStore(now) {
-    const G = { listening: window.FA_LISTENING, reading: window.FA_READING, speaking: window.FA_SPEAKING, writing: window.FA_WRITING, grammar: window.FA_GRAMMAR };
+    const EX = window.FA_EXAM_INDEX || {};
+    const G = {
+      listening: window.FA_LISTENING || EX.listening,
+      reading: window.FA_READING || EX.reading,
+      speaking: window.FA_SPEAKING || EX.speaking,
+      writing: window.FA_WRITING || EX.writing,
+      grammar: window.FA_GRAMMAR || EX.grammar,
+    };
     if (Object.keys(G).some((k) => !Array.isArray(G[k]))) return null;
     const banks = {}, openCount = {};
     Object.keys(G).forEach((k) => {
@@ -176,7 +183,7 @@
     return compute(Object.assign(extras(), {
       goal: Object.assign({ target: "B2", examDate: "" }, FA.store.get("roadmap", {})), banks, openCount,
       attempts: FA.store.get("attempts", {}), fcKnown: FA.store.get("fc-known", {}), tipsDone: FA.store.get("tips-done", []),
-      vocabTotal: (window.FA_VOCAB || []).reduce((n, d) => n + d.cards.length, 0) || undefined, tipsTotal: 20,
+      vocabTotal: (window.FA_VOCAB_INDEX || []).reduce((n, d) => n + d.n, 0) || undefined, tipsTotal: 20,
       activity: FA.daily ? FA.daily.perDay() : undefined, now: now || Date.now(),
     }));
   }

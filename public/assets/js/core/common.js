@@ -63,9 +63,14 @@
         <nav class="nav" aria-label="Điều hướng chính">
           ${NAV.map((n) => `<a href="${n.href}" data-nav="${n.key}" class="${n.key === active ? "active" : ""}${n.key === "pricing" ? " nav-pro" : ""}${n.hot ? " nav-hot" : ""}"${n.key === active ? ' aria-current="page"' : ""}>${n.key === "pricing" ? "⭐ " : n.hot ? "⚡ " : ""}${n.label}</a>`).join("")}
           <button type="button" class="nav-theme" aria-pressed="false">🌙 Giao diện tối</button><!-- chỉ hiện trong menu điện thoại -->
+          <div class="nav-live" aria-label="Trạng thái trực tuyến và reset AI">
+            <span style="display:inline-flex;align-items:center;gap:6px"><span class="live-dot" aria-hidden="true"></span><b class="live-online-n">1</b> đang học</span>
+            <span>⏱ Reset AI: <b class="live-clock-t">--:--:--</b></span>
+          </div>
           <a class="btn btn-primary nav-cta" href="exam.html">Làm đề ngay ⚡</a><!-- chỉ hiện trong menu mobile -->
         </nav>
         <div class="header-actions">
+          <span class="live-slot"></span><!-- FA.liveBar.mount(): số người đang học + đếm ngược reset AI -->
           <button class="theme-btn" type="button" aria-label="Đổi giao diện sáng/tối" aria-pressed="false">🌙</button>
           <span class="streak-slot"></span><!-- FA.daily.paint(): chuỗi ngày học + mục tiêu hôm nay -->
           <span class="auth-slot"></span><!-- cloud.js điền nút Đăng nhập / menu tài khoản -->
@@ -74,6 +79,7 @@
       </div>`;
     document.body.prepend(header);
     document.body.classList.add("has-shell");
+    if (FA.liveBar) FA.liveBar.mount(header);
     applyTheme(FA.store.get("theme", "light"));
     header.querySelectorAll(".theme-btn, .nav-theme").forEach((b) => (b.onclick = () => {
       const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -125,8 +131,14 @@
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".nav, .acct")) closeAll();
       if (!e.target.closest(".streak")) header.querySelectorAll(".streak.open").forEach((x) => x.classList.remove("open"));
+      if (!e.target.closest(".live-box")) header.querySelectorAll(".live-box.open").forEach((x) => x.classList.remove("open"));
     });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeAll();
+        header.querySelectorAll(".live-box.open").forEach((x) => x.classList.remove("open"));
+      }
+    });
     // cuộn xuống → header có bóng nhẹ để tách khỏi nội dung
     const onScroll = () => header.classList.toggle("scrolled", window.scrollY > 4);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -528,6 +540,149 @@
   // Speaking: 4 part × 0–5 = tối đa 20 → thang 50
   FA.SPEAKING_MAX_RAW = 20;
   FA.speakingTo50 = (raw) => Math.round((raw / FA.SPEAKING_MAX_RAW) * 50);
+
+  /* ---------- Thanh trạng thái góc trên: số người đang học (tính cả bản thân) + đồng hồ reset lượt AI (00:00 giờ VN) ---------- */
+  FA.liveBar = (function () {
+    const VN_OFFSET = 7 * 3600e3, DAY_MS = 86400e3, ACTIVE_WINDOW = 120e3;
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const vnDay = () => Math.floor((Date.now() + VN_OFFSET) / DAY_MS);
+    function msToVnMidnight() {
+      const rem = DAY_MS - ((Date.now() + VN_OFFSET) % DAY_MS);
+      return rem === DAY_MS ? 0 : rem;
+    }
+    function fmtHMS(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
+    }
+    function getSid() {
+      try {
+        let id = sessionStorage.getItem("flashaptis:sid");
+        if (!id) {
+          id = "s_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+          sessionStorage.setItem("flashaptis:sid", id);
+        }
+        return id;
+      } catch (e) {
+        return "s_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      }
+    }
+
+    let mounted = false, onlineCount = 1, clockTimer = null, hbTimer = null, pollTimer = null, presenceStarted = false, lastDay = vnDay();
+
+    function paintOnline() {
+      const n = String(Math.max(1, onlineCount));
+      document.querySelectorAll(".live-online-n").forEach((el) => (el.textContent = n));
+    }
+    function paintClock() {
+      const text = fmtHMS(msToVnMidnight());
+      document.querySelectorAll(".live-clock-t").forEach((el) => (el.textContent = text));
+      const qEl = document.querySelector(".live-quota-t");
+      if (qEl) {
+        if (FA.plan && FA.plan.user && FA.plan.user()) {
+          qEl.textContent = `Đã dùng hôm nay: ${FA.plan.aiUsed()}/${FA.plan.aiLimit()} lượt`;
+        } else {
+          const p = FA.PLAN && FA.PLAN.aiPerDay;
+          qEl.textContent = p ? `Free ${p.free} lượt · Pro ${p.pro} lượt/ngày` : "Làm mới mỗi ngày lúc 00:00 giờ VN";
+        }
+      }
+      const curDay = vnDay();
+      if (curDay !== lastDay) {
+        lastDay = curDay;
+        if (FA.plan && FA.plan.reload) FA.plan.reload();
+      }
+    }
+
+    function startPresence() {
+      if (presenceStarted) return;
+      const db = FA.cloud && FA.cloud.db && FA.cloud.db();
+      if (!db) return;
+      presenceStarted = true;
+      const sid = getSid();
+      const col = db.collection("presence");
+      let disabled = false;
+
+      const beat = async () => {
+        if (disabled || document.hidden) return;
+        try {
+          await col.doc(sid).set({ at: Date.now() });
+        } catch (e) {
+          if (e && (e.code === "permission-denied" || /permission/i.test(String(e.message || "")))) disabled = true;
+        }
+      };
+      const refresh = async () => {
+        if (disabled || document.hidden) return;
+        try {
+          const snap = await col.where("at", ">=", Date.now() - ACTIVE_WINDOW).get();
+          onlineCount = Math.max(1, snap.size);
+          paintOnline();
+        } catch (e) {
+          if (e && (e.code === "permission-denied" || /permission/i.test(String(e.message || "")))) disabled = true;
+        }
+      };
+
+      beat().then(refresh);
+      hbTimer = setInterval(beat, 45000);
+      pollTimer = setInterval(refresh, 35000);
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) beat().then(refresh);
+      });
+      window.addEventListener("pagehide", () => {
+        clearInterval(hbTimer); clearInterval(pollTimer);
+        if (!disabled) { try { col.doc(sid).delete(); } catch (e) {} }
+      });
+    }
+
+    function hookCloud() {
+      if (FA.cloud && FA.cloud.db && FA.cloud.db()) { startPresence(); return; }
+      if (FA.cloud && FA.cloud.onChange) FA.cloud.onChange(() => startPresence());
+    }
+
+    return {
+      msToVnMidnight,
+      fmtHMS,
+      mount(headerEl) {
+        if (typeof document === "undefined" || mounted) return;
+        const slot = (headerEl && headerEl.querySelector(".live-slot")) || document.querySelector(".live-slot");
+        if (!slot) return;
+        mounted = true;
+        slot.innerHTML = `
+          <div class="live-box">
+            <button type="button" class="live-chip" aria-expanded="false" aria-label="Số người đang học và thời gian reset AI" title="Đang trực tuyến & Đếm ngược reset lượt AI (00:00 giờ VN)">
+              <span class="live-dot" aria-hidden="true"></span>
+              <b class="live-online-n">1</b>
+              <span class="live-sep" aria-hidden="true">·</span>
+              <span class="live-clk-wrap"><span aria-hidden="true">⏱</span><b class="live-clock-t">${fmtHMS(msToVnMidnight())}</b></span>
+            </button>
+            <div class="live-pop" role="dialog" aria-label="Trạng thái trực tuyến và reset AI">
+              <div class="live-pop-row">
+                <span class="live-dot" aria-hidden="true"></span>
+                <div><b><span class="live-online-n">1</span> người đang học</b><small>Đang trực tuyến trên web</small></div>
+              </div>
+              <div class="live-pop-row">
+                <span style="font-size:1rem;line-height:1" aria-hidden="true">⏱</span>
+                <div><b>Reset AI sau <span class="live-clock-t">${fmtHMS(msToVnMidnight())}</span></b><small class="live-quota-t">Làm mới lúc 00:00 (giờ Việt Nam)</small></div>
+              </div>
+            </div>
+          </div>`;
+        const box = slot.querySelector(".live-box"), btn = slot.querySelector(".live-chip");
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const open = box.classList.toggle("open");
+          btn.setAttribute("aria-expanded", String(open));
+          if (open) {
+            document.querySelectorAll(".streak.open, .acct.open, .nav.open").forEach((x) => x.classList.remove("open"));
+            paintClock();
+          }
+        });
+
+        paintOnline();
+        paintClock();
+        clockTimer = setInterval(paintClock, 1000);
+        hookCloud();
+        document.addEventListener("DOMContentLoaded", hookCloud);
+      },
+    };
+  })();
 
   /* ---------- Nút liên hệ hỗ trợ (góc dưới phải, mọi trang có header) ---------- */
   FA.CONTACT = {

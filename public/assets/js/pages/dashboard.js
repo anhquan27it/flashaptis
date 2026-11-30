@@ -5,14 +5,15 @@
   const esc = FA.esc;
   const app = document.getElementById("app");
 
+  const EX = window.FA_EXAM_INDEX || {};
   const SKILLS = {
-    listening: { name: "Listening", icon: "🎧", data: window.FA_LISTENING },
-    reading: { name: "Reading", icon: "📖", data: window.FA_READING },
-    speaking: { name: "Speaking", icon: "🎙️", data: window.FA_SPEAKING },
-    writing: { name: "Writing", icon: "✍️", data: window.FA_WRITING },
-    grammar: { name: "Grammar & Vocabulary", icon: "🧩", data: window.FA_GRAMMAR },
+    listening: { name: "Listening", icon: "🎧", data: window.FA_LISTENING || EX.listening || [] },
+    reading: { name: "Reading", icon: "📖", data: window.FA_READING || EX.reading || [] },
+    speaking: { name: "Speaking", icon: "🎙️", data: window.FA_SPEAKING || EX.speaking || [] },
+    writing: { name: "Writing", icon: "✍️", data: window.FA_WRITING || EX.writing || [] },
+    grammar: { name: "Grammar & Vocabulary", icon: "🧩", data: window.FA_GRAMMAR || EX.grammar || [] },
   };
-  const VOCAB_TOTAL = (window.FA_VOCAB || []).reduce((n, d) => n + d.cards.length, 0);
+  const VOCAB_TOTAL = (window.FA_VOCAB_INDEX || []).reduce((n, d) => n + d.n, 0);
   const TIPS_TOTAL = 20;
   const DRAFT_TTL = 24 * 3600 * 1000;
 
@@ -44,7 +45,7 @@
     const testsDone = Object.keys(SKILLS).reduce((n, k) => n + SKILLS[k].data.filter((t) => (all[k + ":" + t.id] || []).length).length, 0);
     const mh = FA.store.get("mock", {}) || {};
     const mDone = (window.FA_MOCK || []).flatMap((m) => mh[m.id] || []).filter((x) => x.status === "done" && !x.speakPending);
-    const vocabAll = VOCAB_TOTAL + (window.FA_VOCAB_INDEX || []).reduce((n, d) => n + d.n, 0);
+    const vocabAll = VOCAB_TOTAL;
     const starN = Object.keys(FA.store.get("fc-starred", {}) || {}).length;
     const wrongN = FA.getWrongbook().length;
     const tile = (href, ic, name, val, sub, pct) => `<a class="card rm-lib" href="${href}">

@@ -68,14 +68,13 @@ loadScripts(sb, [
   "public/data/writing.js",
   "public/data/writing-rel.js",
   "public/data/speaking.js",
-  "public/data/vocab.js",
   "public/data/mock.js",
   "public/data/vocab-index.js",
   "public/assets/js/grading/relevance.js",
   "public/assets/js/grading/speaking-grader.js",
 ]);
 
-const { FA, FA_GRAMMAR, FA_READING, FA_LISTENING, FA_WRITING, FA_SPEAKING, FA_VOCAB, FA_MOCK, FA_VOCAB_INDEX } = sb;
+const { FA, FA_GRAMMAR, FA_READING, FA_LISTENING, FA_WRITING, FA_SPEAKING, FA_MOCK, FA_VOCAB_INDEX } = sb;
 
 console.log("1. Kiểm tra ngân hàng đề:");
 
@@ -193,7 +192,7 @@ test("FA_WRITING + writing-rel.js: đủ tiêu chí REL và toàn bộ bài mẫ
   }
 });
 
-test("FA_SPEAKING & FA_VOCAB: đầy đủ part/thẻ và không trùng từ trong bộ", () => {
+test("FA_SPEAKING: đầy đủ 4 part và ảnh minh họa hợp lệ", () => {
   for (const t of FA_SPEAKING) {
     assert.equal(t.p1.length, 3, `${t.id} p1: phải có 3 câu`);
     assert.ok(t.p2.photo && t.p2.photo.cap && t.p2.questions.length === 3, `${t.id} p2 không hợp lệ`);
@@ -202,17 +201,6 @@ test("FA_SPEAKING & FA_VOCAB: đầy đủ part/thẻ và không trùng từ tro
     for (const ph of [t.p2.photo, ...t.p3.photos, t.p4.photo].filter(Boolean)) {
       assert.ok(ph.cap && (ph.emo || ph.img), `${t.id}: ảnh thiếu cap/emo/img`);
       if (ph.img) assert.ok(fs.existsSync(path.join(ROOT, "public", ph.img)), `${t.id}: không có file ảnh ${ph.img}`);
-    }
-  }
-  const deckIds = new Set();
-  for (const d of FA_VOCAB) {
-    assert.ok(!deckIds.has(d.id), `Trùng deck id: ${d.id}`);
-    deckIds.add(d.id);
-    const words = new Set();
-    for (const c of d.cards) {
-      assert.ok(c.w && c.t && c.m && c.x, `Thiếu thông tin thẻ trong deck ${d.id}: ${c.w}`);
-      assert.ok(!words.has(c.w), `Trùng từ '${c.w}' trong deck ${d.id}`);
-      words.add(c.w);
     }
   }
 });
@@ -241,7 +229,7 @@ test("Flashcard CEFR + chủ đề (data/vocab-index.js + data/vocab/*.js): đ�
   const cefr = FA_VOCAB_INDEX.filter((d) => d.section === "cefr"), topic = FA_VOCAB_INDEX.filter((d) => d.section === "topic");
   assert.equal(cefr.map((d) => d.en).join(","), "A1,A2,B1,B2,C1,C2", "cần đủ 6 bậc CEFR theo thứ tự");
   assert.equal(topic.length, 23, "cần 23 chủ đề");
-  const ids = new Set(FA_VOCAB.map((d) => d.id));
+  const ids = new Set();
   const POS = new Set(["n", "n phr", "v", "adj", "adj phr", "phr v", "idiom", "prep phr", "adv", "prep", "art", "det", "conj", "pron", "interj", "modal", "num"]);
   const sb2 = createSandbox();
   loadScripts(sb2, FA_VOCAB_INDEX.map((d) => "public/" + d.file));
@@ -285,6 +273,27 @@ test("Học ngữ pháp (data/grammar-index.js + data/grammar-lessons/*.js): 6 c
       assert.ok(!/forum/i.test(txt), tp.id + ": còn dòng ghi nguồn tài liệu gốc");
       assert.ok(/Chưa đúng:/.test(txt), tp.id + ": thiếu phần lỗi thường gặp");
     });
+  }
+});
+
+test("Video ngữ pháp (data/grammar-videos.js): đủ 101 chủ điểm, có nguồn tác giả & không trùng video", () => {
+  const sbV = createSandbox();
+  loadScripts(sbV, ["public/data/grammar-index.js", "public/data/grammar-videos.js"]);
+  const IDX = sbV.FA_GRAMMAR_INDEX;
+  const VIDS = sbV.FA_GRAMMAR_VIDEOS;
+  assert.ok(VIDS && typeof VIDS === "object", "thiếu FA_GRAMMAR_VIDEOS");
+  const seen = new Set();
+  for (const L of IDX) {
+    for (const tp of L.topics) {
+      const v = VIDS[tp.id];
+      assert.ok(v, tp.id + ": thiếu video YouTube");
+      assert.ok(/^[A-Za-z0-9_-]{11}$/.test(v.id), tp.id + ": mã video YouTube không hợp lệ: " + v.id);
+      assert.ok(v.title && v.title.trim().length > 2, tp.id + ": thiếu tiêu đề video");
+      assert.ok(v.author && v.author.trim().length > 1, tp.id + ": thiếu tên tác giả/kênh");
+      assert.ok(/^https?:\/\//.test(v.authorUrl || ""), tp.id + ": thiếu link kênh tác giả");
+      assert.ok(!seen.has(v.id), tp.id + ": trùng video " + v.id);
+      seen.add(v.id);
+    }
   }
 });
 
@@ -613,7 +622,7 @@ test("dashboard.js vẽ lộ trình, nhận mục tiêu đã lưu và không ch�
     "public/data/listening.js",
     "public/data/writing.js",
     "public/data/speaking.js",
-    "public/data/vocab.js",
+    "public/data/vocab-index.js",
   ]);
   s2.FA.store.set("roadmap", { target: "C1", examDate: "" });
   s2.FA.saveAttempt("reading", "r1", 30);
@@ -626,7 +635,7 @@ test("dashboard.js vẽ lộ trình, nhận mục tiêu đã lưu và không ch�
   const s3 = createSandbox();
   const app3 = { id: "app", innerHTML: "", querySelectorAll: () => [], querySelector: () => ({ onclick: null }) };
   s3.document.getElementById = (id) => (id === "app" ? app3 : null);
-  loadScripts(s3, ["public/assets/js/core/common.js", "public/assets/js/core/roadmap.js", "public/data/grammar.js", "public/data/reading.js", "public/data/listening.js", "public/data/writing.js", "public/data/speaking.js", "public/data/vocab.js"]);
+  loadScripts(s3, ["public/assets/js/core/common.js", "public/assets/js/core/roadmap.js", "public/data/grammar.js", "public/data/reading.js", "public/data/listening.js", "public/data/writing.js", "public/data/speaking.js", "public/data/vocab-index.js"]);
   s3.FA.cloud = { enabled: () => true, cachedUser: () => null, authKnown: () => true, onChange() {}, signIn() {} };
   loadScripts(s3, ["public/assets/js/pages/dashboard.js"]);
   assert.ok(app3.innerHTML.includes("Hãy <b>đăng nhập</b>"));
@@ -732,7 +741,18 @@ test("FA_STATS (data/stats.js): khớp 100% với số lượng thực tế tron
   assert.equal(st.writingTests, FA_WRITING.length);
   assert.equal(st.speakingTests, FA_SPEAKING.length);
   assert.equal(st.mockTests, FA_MOCK.length);
-  assert.equal(st.vocabCards, FA_VOCAB.reduce((n, d) => n + d.cards.length, 0) + FA_VOCAB_INDEX.reduce((n, d) => n + d.n, 0));
+  assert.equal(st.vocabCards, FA_VOCAB_INDEX.reduce((n, d) => n + d.n, 0));
+  loadScripts(s2, ["public/data/exam-index.js"]);
+  const ex = s2.FA_EXAM_INDEX;
+  assert.ok(ex && typeof ex === "object", "thiếu FA_EXAM_INDEX");
+  const fullMap = { grammar: FA_GRAMMAR, reading: FA_READING, listening: FA_LISTENING, writing: FA_WRITING, speaking: FA_SPEAKING };
+  for (const k of Object.keys(fullMap)) {
+    assert.equal(ex[k].length, fullMap[k].length, "FA_EXAM_INDEX." + k + " lệch số đề");
+    ex[k].forEach((m, i) => {
+      assert.equal(m.id, fullMap[k][i].id, "FA_EXAM_INDEX." + k + " lệch id");
+      assert.equal(m.title, fullMap[k][i].title, "FA_EXAM_INDEX." + k + " lệch title");
+    });
+  }
 });
 
 if (process.exitCode) {

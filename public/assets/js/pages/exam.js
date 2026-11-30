@@ -11,32 +11,86 @@
   const esc = FA.esc;
   const app = document.getElementById("app");
 
+  const EX = window.FA_EXAM_INDEX || {};
+  const BANK_FILES = {
+    speaking: ["data/speaking.js"],
+    listening: ["data/listening.js"],
+    grammar: ["data/grammar.js"],
+    reading: ["data/reading.js"],
+    writing: ["data/writing.js", "data/writing-rel.js"],
+  };
+  const BANK_GLOBAL = {
+    speaking: "FA_SPEAKING",
+    listening: "FA_LISTENING",
+    grammar: "FA_GRAMMAR",
+    reading: "FA_READING",
+    writing: "FA_WRITING",
+  };
   const SKILLS = {
-    speaking: { name: "Speaking", icon: "🎙️", data: window.FA_SPEAKING, time: 12, meta: "4 part · ghi âm trên trình duyệt",
+    speaking: { name: "Speaking", icon: "🎙️", data: window.FA_SPEAKING || EX.speaking || [], time: 12, meta: "4 part · ghi âm trên trình duyệt",
       desc: "• Thời gian đếm ngược như phòng thi, máy đọc câu hỏi<br>• Điểm chấm dựa trên thu âm câu trả lời của bạn<br>• Bạn có thể nghe lại và so với bài mẫu" },
-    listening: { name: "Listening", icon: "🎧", data: window.FA_LISTENING, time: 40, meta: "17 câu hỏi (25 ý) · 40 phút",
+    listening: { name: "Listening", icon: "🎧", data: window.FA_LISTENING || EX.listening || [], time: 40, meta: "17 câu hỏi (25 ý) · 40 phút",
       desc: "• Đủ 4 part: 13 câu ngắn, 4 người nói, hội thoại, 2 bài độc thoại<br> • Mỗi đoạn nghe tối đa 2 lần, có transcript tô đậm câu chủ chốt" },
-    grammar: { name: "Grammar & Vocabulary", short: "Grammar", icon: "🧩", data: window.FA_GRAMMAR, time: 25, meta: "50 câu trắc nghiệm · 25 phút",
+    grammar: { name: "Grammar & Vocabulary", short: "Grammar", icon: "🧩", data: window.FA_GRAMMAR || EX.grammar || [], time: 25, meta: "50 câu trắc nghiệm · 25 phút",
       desc: "• Format: 25 câu ngữ pháp + 25 câu từ vựng<br>• Có lời giải cho các câu sai và chưa làm" },
-    reading: { name: "Reading", icon: "📖", data: window.FA_READING, time: 35, meta: "4 part · 35 phút",
+    reading: { name: "Reading", icon: "📖", data: window.FA_READING || EX.reading || [], time: 35, meta: "4 part · 35 phút",
       desc: "• Điền từ, sắp xếp câu, ghép ý kiến, chọn tiêu đề đoạn văn <br> • Có lời giải cho các câu sai và chưa làm" },
-    writing: { name: "Writing", icon: "✍️", data: window.FA_WRITING, time: 50, meta: "4 part · 50 phút",
+    writing: { name: "Writing", icon: "✍️", data: window.FA_WRITING || EX.writing || [], time: 50, meta: "4 part · 50 phút",
       desc: "• Đủ 4 part như thi thật, đếm từ tự động <br>• Có thể xem bài mẫu và điểm ước lượng sau khi nộp bài" },
   };
   const short = (k) => SKILLS[k].short || SKILLS[k].name;
 
-  /* xáo trộn thứ tự đáp án mỗi lần tải trang để vị trí đáp án đúng không cố định */
+  /* xáo trộn thứ tự đáp án mỗi lần tải ngân hàng đề để vị trí đáp án đúng không cố định */
   function shuffleOpts(item) {
     const idx = FA.shuffle(item.o.map((_, i) => i));
     item.a = idx.indexOf(item.a);
     item.o = idx.map((i) => item.o[i]);
   }
-  window.FA_GRAMMAR.forEach((t) => t.questions.forEach(shuffleOpts));
-  window.FA_READING.forEach((t) => t.parts.forEach((p) => p.type === "gap" && p.gaps.forEach(shuffleOpts)));
-  window.FA_LISTENING.forEach((t) => t.parts.forEach((p) => {
-    if (p.type === "mcq") p.items.forEach(shuffleOpts);
-    if (p.type === "mono") p.talks.forEach((tk) => tk.questions.forEach(shuffleOpts));
-  }));
+  const shuffledBanks = {};
+  function shuffleBank(k) {
+    if (shuffledBanks[k]) return;
+    const arr = window[BANK_GLOBAL[k]];
+    if (!Array.isArray(arr)) return;
+    shuffledBanks[k] = true;
+    SKILLS[k].data = arr;
+    if (k === "grammar") arr.forEach((t) => t.questions && t.questions.forEach(shuffleOpts));
+    if (k === "reading") arr.forEach((t) => t.parts && t.parts.forEach((p) => p.type === "gap" && p.gaps.forEach(shuffleOpts)));
+    if (k === "listening") arr.forEach((t) => t.parts && t.parts.forEach((p) => {
+      if (p.type === "mcq") p.items.forEach(shuffleOpts);
+      if (p.type === "mono") p.talks.forEach((tk) => tk.questions.forEach(shuffleOpts));
+    }));
+  }
+  ["grammar", "reading", "listening", "writing", "speaking"].forEach(shuffleBank);
+
+  const bankReady = (k) => Array.isArray(window[BANK_GLOBAL[k]]) && (k !== "writing" || !!window.FA_WRITING_REL);
+  const banksReady = (keys) => keys.every(bankReady);
+  const scriptLoading = {};
+  function loadScriptOnce(src) {
+    return (scriptLoading[src] = scriptLoading[src] || new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => ok();
+      s.onerror = () => { delete scriptLoading[src]; s.remove(); fail(new Error("load " + src)); };
+      document.head.appendChild(s);
+    }));
+  }
+  function loadBanks(keys) {
+    const need = keys.filter((k) => !bankReady(k));
+    if (!need.length) return Promise.resolve();
+    const files = need.flatMap((k) => BANK_FILES[k] || []);
+    return Promise.all(files.map(loadScriptOnce)).then(() => { need.forEach(shuffleBank); });
+  }
+  let routeSeq = 0;
+  function loadAndRoute(keys, label) {
+    const seq = ++routeSeq;
+    app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty"><div class="big">⚡</div><p>Đang tải ngân hàng đề ${esc(label || "")}…</p></div></div></div>`;
+    loadBanks(keys).then(() => { if (seq === routeSeq) route(); }).catch(() => {
+      if (seq !== routeSeq) return;
+      app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty"><div class="big">📡</div><p>Không tải được dữ liệu đề — kiểm tra kết nối mạng rồi thử lại.</p><div class="row" style="justify-content:center"><button class="btn btn-primary" id="retryBank">Thử lại</button><a class="btn btn-ghost" href="#/">Về chọn kỹ năng</a></div></div></div></div>`;
+      const rb = app.querySelector("#retryBank");
+      if (rb) rb.onclick = () => route();
+    });
+  }
 
   /* ---------- quản lý vòng đời ---------- */
   let cleanup = [];
@@ -90,6 +144,7 @@
   function revokeSpeakUrls() { speakUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (e) {} }); speakUrls = []; }
 
   function route() {
+    routeSeq++;
     clearRun();
     revokeSpeakUrls();
     view = "";
@@ -104,15 +159,27 @@
     if (parts[0] === "progress") return viewProgress();
     if (parts[0] === "gym") {
       if (needLogin()) return viewLogin(null, null);
-      if (parts[1] !== "wrong") return viewGym(false);
-      return parts[2] ? viewWrongAttempt(parts[2], parts[3]) : viewGym(true);
+      if (parts[1] !== "wrong") {
+        if (!banksReady(["grammar", "reading", "listening"])) return loadAndRoute(["grammar", "reading", "listening"], "Ôn tập nhanh");
+        return viewGym(false);
+      }
+      if (parts[2]) {
+        if (SKILLS[parts[2]] && !banksReady([parts[2]])) return loadAndRoute([parts[2]], SKILLS[parts[2]].name);
+        return viewWrongAttempt(parts[2], parts[3]);
+      }
+      return viewGym(true);
     }
     if (parts[0] === "mock") {
       const m = parts[1] && MOCKS.find((x) => x.id === parts[1]);
       if (!m) return viewMockList();
       if (needLogin()) return viewLogin(null, null, m.title);
       if (mockLocked(m)) return viewMockLocked(m);
-      return parts[2] === "run" ? viewMockRoom(m) : viewMockIntro(m);
+      if (parts[2] === "run") {
+        const allSkills = ["grammar", "reading", "listening", "writing", "speaking"];
+        if (!banksReady(allSkills)) return loadAndRoute(allSkills, m.title);
+        return viewMockRoom(m);
+      }
+      return viewMockIntro(m);
     }
     const skill = parts[0];
     if (!SKILLS[skill]) return viewHub();
@@ -121,7 +188,9 @@
     if (!test) return viewList(skill);
     if (needLogin()) return viewLogin(skill, test);
     if (isLocked(skill, test)) return viewLocked(skill, test);
-    viewIntro(skill, test);
+    if (!banksReady([skill])) return loadAndRoute([skill], test.title);
+    const fullTest = SKILLS[skill].data.find((t) => t.id === parts[1]) || test;
+    viewIntro(skill, fullTest);
   }
 
   /* chưa đăng nhập → phải đăng nhập mới được làm bài */
