@@ -75,8 +75,8 @@
   <script>
     FA.renderShell("privacy");
     const C = FA.CONTACT || {}, el = document.getElementById("legalContact");
-    if (el && C.messenger) {
-      el.innerHTML = `<a href="${FA.esc(C.messenger)}" target="_blank" rel="noopener">Messenger hỗ trợ</a>${C.facebook ? ` hoặc <a href="${FA.esc(C.facebook)}" target="_blank" rel="noopener">trang Facebook chính thức</a>` : ""}.`;
+    if (el && C.zalo) {
+      el.innerHTML = `<a href="${FA.esc(C.zalo)}" target="_blank" rel="noopener">Zalo hỗ trợ</a>${C.facebook ? ` hoặc <a href="${FA.esc(C.facebook)}" target="_blank" rel="noopener">trang Facebook chính thức</a>` : ""}.`;
     }
   </script>
 </body>

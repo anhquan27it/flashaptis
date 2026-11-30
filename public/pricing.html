@@ -60,8 +60,8 @@
     const P = FA.PLAN, esc = FA.esc, plan = FA.plan, C = FA.CONTACT || {};
     document.getElementById("daysTxt").textContent = P.days;
     const contactEl = document.getElementById("payContactLinks");
-    if (contactEl && C.messenger) {
-      contactEl.innerHTML = `<a href="${esc(C.messenger)}" target="_blank" rel="noopener" style="font-weight:600">Nhắn Messenger</a>${C.facebook ? ` · <a href="${esc(C.facebook)}" target="_blank" rel="noopener">Facebook hỗ trợ</a>` : ""}.`;
+    if (contactEl && C.zalo) {
+      contactEl.innerHTML = `<a href="${esc(C.zalo)}" target="_blank" rel="noopener" style="font-weight:600">Nhắn Zalo</a>${C.facebook ? ` · <a href="${esc(C.facebook)}" target="_blank" rel="noopener">Facebook hỗ trợ</a>` : ""}.`;
     }
 
     function drawPlans() {
@@ -131,7 +131,7 @@
       area.innerHTML = `
         <h3>Thanh toán</h3>
         <p class="mb-0">Tài khoản: <b>${esc(u.email || u.displayName || "")}</b> · Gói hiện tại: <b>${plan.name()}</b>${plan.isPro() ? ` (đến ${plan.fmtDay(plan.proUntil())})` : ""} · AI hôm nay: ${plan.aiUsed()}/${plan.aiLimit()} lượt${plan.isAdmin() ? ` · <a href="admin.html">Trang admin →</a>` : ""}</p>
-        ${pending ? `<div class="explain">⏳ Yêu cầu gửi lúc ${FA.fmtDate(pending.createdAt)} đang chờ admin xác nhận (dự kiến 5–15 phút khung 08:00–22:00, tối đa 24 giờ). Pro sẽ tự bật khi được duyệt — tải lại trang để cập nhật.${C.messenger ? ` Nếu quá 30 phút chưa thấy kích hoạt, <a href="${esc(C.messenger)}" target="_blank" rel="noopener"><b>nhắn Messenger hỗ trợ ngay →</b></a>` : ""}</div>` : ""}
+        ${pending ? `<div class="explain">⏳ Yêu cầu gửi lúc ${FA.fmtDate(pending.createdAt)} đang chờ admin xác nhận (dự kiến 5–15 phút khung 08:00–22:00, tối đa 24 giờ). Pro sẽ tự bật khi được duyệt — tải lại trang để cập nhật.${C.zalo ? ` Nếu quá 30 phút chưa thấy kích hoạt, <a href="${esc(C.zalo)}" target="_blank" rel="noopener"><b>nhắn Zalo hỗ trợ ngay →</b></a>` : ""}</div>` : ""}
         ${showQR || pending ? qr : `<p class="muted mt-1 mb-0">Bấm “${plan.isPro() ? "Gia hạn Pro" : "Nâng cấp Pro"}” ở trên để lấy mã QR.</p>`}
         ${hist}`;
       area.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => FA.copy(b.dataset.copy, b)));

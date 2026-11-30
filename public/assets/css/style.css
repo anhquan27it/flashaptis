@@ -652,6 +652,19 @@ textarea.inp { min-height: 140px; resize: vertical; line-height: 1.6; }
 }
 .policy-item h4 { margin: 0 0 6px; font-size: .96rem; color: var(--ink); }
 .policy-item p { margin: 0; font-size: .88rem; line-height: 1.55; color: var(--ink-2); }
+.zalo-box { max-width: 390px; padding: 20px; text-align: center; }
+.zalo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; text-align: left; }
+.zalo-qr-wrap {
+  display: flex; justify-content: center; margin: 10px auto 12px;
+  padding: 8px; border-radius: 16px; background: #0068ff12; border: 1px solid var(--line);
+}
+.zalo-qr-wrap img { width: 100%; max-width: 245px; height: auto; border-radius: 12px; display: block; }
+.zalo-link-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+  font-size: .82rem; text-align: left;
+}
+.zalo-link-row a { color: var(--orange-700); font-weight: 600; word-break: break-all; }
 .breakdown { display: grid; gap: 10px; margin-top: 12px; }
 .bar-row { display: grid; grid-template-columns: 140px 1fr 60px; gap: 10px; align-items: center; font-size: .92rem; }
 .bar-row .progress { height: 10px; }

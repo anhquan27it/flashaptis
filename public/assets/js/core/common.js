@@ -531,10 +531,46 @@
 
   /* ---------- Nút liên hệ hỗ trợ (góc dưới phải, mọi trang có header) ---------- */
   FA.CONTACT = {
+    zalo: "https://zalo.me/0966195568",
+    zaloQr: "assets/img/brand/zalo-qr.webp",
+    zaloName: "Hồ Chí Dũng · Chủ trang web",
     facebook: "https://www.facebook.com/ho.dung.411021/",
-    messenger: "https://m.me/ho.dung.411021",
   };
   FA.contact = {
+    openZalo() {
+      if (typeof document === "undefined") return;
+      const old = document.querySelector(".zalo-modal");
+      if (old) old.remove();
+      const C = FA.CONTACT;
+      const ov = document.createElement("div");
+      ov.className = "auth-modal fa-modal zalo-modal";
+      ov.innerHTML = `
+        <div class="auth-box zalo-box" role="dialog" aria-modal="true" aria-label="Liên hệ Zalo chủ trang web">
+          <div class="zalo-head">
+            <div>
+              <h3 style="margin:0;font-size:1.12rem">💬 Nhắn tin Zalo hỗ trợ</h3>
+              <p class="muted mb-0" style="font-size:.84rem">${FA.esc(C.zaloName)}</p>
+            </div>
+            <button type="button" class="help-x" id="zaloClose" aria-label="Đóng">✕</button>
+          </div>
+          <p class="muted mt-1 mb-2" style="font-size:.86rem">Mở Zalo quét mã QR bên dưới hoặc bấm trực tiếp vào link để nhắn tin với chủ trang web.</p>
+          <div class="zalo-qr-wrap">
+            <img src="${FA.esc(C.zaloQr)}" alt="Mã QR Zalo liên hệ chủ trang web" loading="eager">
+          </div>
+          <div class="zalo-link-row">
+            <a href="${FA.esc(C.zalo)}" target="_blank" rel="noopener" data-zalo-direct>${FA.esc(C.zalo)}</a>
+            <button type="button" class="copy-btn" id="zaloCopy">📋 Sao chép</button>
+          </div>
+          <a class="btn btn-primary help-go mt-2" href="${FA.esc(C.zalo)}" target="_blank" rel="noopener" data-zalo-direct>Mở Zalo ngay →</a>
+        </div>`;
+      const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+      const onKey = (e) => { if (e.key === "Escape") close(); };
+      ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+      ov.querySelector("#zaloClose").addEventListener("click", close);
+      ov.querySelector("#zaloCopy").addEventListener("click", (e) => FA.copy(C.zalo, e.currentTarget));
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(ov);
+    },
     mount() {
       if (typeof document === "undefined" || document.querySelector(".help-fab")) return;
       const C = FA.CONTACT;
@@ -547,8 +583,8 @@
             <div><b>Gặp vấn đề khi học?</b><small>Lỗi đề, lỗi chấm điểm, đăng nhập, thanh toán…</small></div>
             <button class="help-x" type="button" aria-label="Đóng">✕</button>
           </div>
-          <p class="help-txt">Nhắn cho FlashAptis qua Facebook, mô tả ngắn vấn đề (kèm ảnh chụp màn hình nếu có). Bọn mình sẽ trả lời sớm nhất có thể.</p>
-          <a class="btn btn-primary help-go" href="${C.messenger}" target="_blank" rel="noopener">Nhắn tin qua Messenger</a>
+          <p class="help-txt">Nhắn cho FlashAptis qua Zalo hoặc Facebook, mô tả ngắn vấn đề (kèm ảnh chụp màn hình nếu có). Bọn mình sẽ trả lời sớm nhất có thể.</p>
+          <button type="button" class="btn btn-primary help-go" id="helpZaloBtn">Nhắn tin qua Zalo (QR & Link)</button>
           <a class="btn btn-ghost help-go" href="${C.facebook}" target="_blank" rel="noopener">Xem trang Facebook</a>
         </div>
         <button class="help-btn" type="button" aria-expanded="false" aria-controls="helpPanel" title="Liên hệ hỗ trợ">
@@ -563,8 +599,18 @@
       };
       btn.addEventListener("click", () => set(panel.hidden));
       box.querySelector(".help-x").addEventListener("click", () => set(false));
-      box.querySelectorAll(".help-go").forEach((a) => a.addEventListener("click", () => set(false)));
-      document.addEventListener("click", (e) => { if (!panel.hidden && !e.target.closest(".help-fab")) set(false); });
+      box.querySelector("#helpZaloBtn").addEventListener("click", () => { set(false); FA.contact.openZalo(); });
+      box.querySelectorAll("a.help-go").forEach((a) => a.addEventListener("click", () => set(false)));
+      document.addEventListener("click", (e) => {
+        const za = e.target.closest(`a[href="${C.zalo}"]`);
+        if (za && !za.hasAttribute("data-zalo-direct")) {
+          e.preventDefault();
+          set(false);
+          FA.contact.openZalo();
+          return;
+        }
+        if (!panel.hidden && !e.target.closest(".help-fab")) set(false);
+      });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) set(false); });
     },
   };
@@ -643,7 +689,7 @@
         const C = FA.CONTACT || {};
         $("#repErr").classList.remove("hidden");
         $("#repErr").innerHTML = (e && e.message === "login" ? "Bạn cần đăng nhập để gửi báo lỗi." : "Chưa gửi được báo lỗi (lỗi kết nối hoặc quyền truy cập).") +
-          (C.messenger ? ` Bạn có thể <a href="${C.messenger}" target="_blank" rel="noopener">nhắn qua Messenger</a> kèm vị trí câu: <b>${FA.esc([ctx.testTitle, ref].filter(Boolean).join(" · "))}</b>.` : "");
+          (C.zalo ? ` Bạn có thể <a href="${C.zalo}" target="_blank" rel="noopener">nhắn qua Zalo</a> kèm vị trí câu: <b>${FA.esc([ctx.testTitle, ref].filter(Boolean).join(" · "))}</b>.` : "");
       }
     };
   };
