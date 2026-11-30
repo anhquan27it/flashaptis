@@ -2340,3 +2340,66 @@ a.card.bento-mini small { color: var(--muted); font-size: .8rem; }
   .fc-face, .plan-card.best, .demo-card { box-shadow: 4px 4px 0 var(--orange-500); }
   .fc-back { box-shadow: 4px 4px 0 var(--ink-accent, #0f766e); }
 }
+
+/* ===========================================================
+   Custom Duotone Neo-Tactile SVG Icons (.fa-ico)
+   =========================================================== */
+.fa-ico {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  flex-shrink: 0;
+  stroke-width: 2;
+}
+.icon > .fa-ico, .gym-src-ic > .fa-ico, .resume-ic > .fa-ico {
+  width: 24px; height: 24px; vertical-align: middle;
+}
+.skill-tile .icon > .fa-ico, .skill-card .icon > .fa-ico {
+  color: var(--sk, var(--orange-600));
+}
+.gym-src[data-sk] .gym-src-ic > .fa-ico {
+  color: var(--sk, var(--orange-600));
+}
+.big > .fa-ico { width: 42px; height: 42px; color: var(--orange-500); }
+.theme-btn > .fa-ico { width: 20px; height: 20px; vertical-align: middle; }
+/* Sắc màu nhấn riêng cho các icon nổi bật (trừ khi nằm trong nút nền đậm) */
+.fa-ico-grammar   { color: var(--sk-grammar); }
+.fa-ico-listening { color: var(--sk-listening); }
+.fa-ico-reading   { color: var(--sk-reading); }
+.fa-ico-writing   { color: var(--sk-writing); }
+.fa-ico-speaking  { color: var(--sk-speaking); }
+.fa-ico-flame     { color: #ea580c; }
+.fa-ico-bolt      { color: #f97316; }
+.fa-ico-star      { color: #d97706; }
+.fa-ico-bulb      { color: #d97706; }
+.fa-ico-warn      { color: #d97706; }
+.fa-ico-target    { color: #0f766e; }
+.fa-ico-flag      { color: #0f766e; }
+.fa-ico-calc      { color: #4f46e5; }
+.fa-ico-chart     { color: #2563eb; }
+.fa-ico-check     { color: var(--green); }
+.fa-ico-cross,
+.fa-ico-retry,
+.fa-ico-ban       { color: var(--red); }
+.fa-ico-trophy,
+.fa-ico-sparkle   { color: #d97706; }
+.fa-ico-flagmark  { color: #ea580c; }
+.fa-ico-sleep     { color: var(--muted); }
+.fa-ico-shuffle,
+.fa-ico-flip      { color: var(--orange-600); }
+.fa-ico-dice      { color: var(--sk-grammar); }
+:root[data-theme="dark"] .fa-ico-star,
+:root[data-theme="dark"] .fa-ico-bulb,
+:root[data-theme="dark"] .fa-ico-warn,
+:root[data-theme="dark"] .fa-ico-trophy,
+:root[data-theme="dark"] .fa-ico-sparkle { color: #fbbf24; }
+:root[data-theme="dark"] .fa-ico-target,
+:root[data-theme="dark"] .fa-ico-flag { color: #2dd4bf; }
+/* Trong nút nền đậm / tab đang chọn / pill Pro: giữ màu trắng hiện hành để tương phản rõ */
+.btn-primary .fa-ico,
+.tab.active .fa-ico,
+.pill.pro .fa-ico,
+.cta-band .fa-ico,
+.help-fab .fa-ico,
+.demo-tab.active .fa-ico { color: currentColor; }

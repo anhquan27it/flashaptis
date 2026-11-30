@@ -1505,16 +1505,16 @@
         if (ok) el.classList.add("done");
       };
       const aiP = useAI ? FA.ai.grade(T, { p1: st.p1, p2: st.p2, p3: st.p3, p4a: st.p4a, p4b: st.p4b })
-        .then((r) => { if (FA.plan) FA.plan.reload(); markStep("stepAI", "✓ Đã xong bước chấm nội dung bằng AI", true); return r; })
+        .then((r) => { if (FA.plan) FA.plan.reload(); markStep("stepAI", "✓ 2. Đã xong bước chấm nội dung", true); return r; })
         .catch((e) => { aiErr = (e && e.message) || "lỗi"; if (FA.plan) FA.plan.refundAI(); markStep("stepAI", "⚠️ Chuyển sang chấm nội dung bằng từ khóa", true); return null; }) : null;
 
       // quét chính tả bằng Harper trước khi chấm (bộ kiểm tra đã được tải sẵn từ lúc bắt đầu làm bài)
       app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty">
         <div class="big">⏳</div>
-        <h3 class="mb-0">Đang chấm bài Writing…</h3>
+        <h3 class="mb-0">Hệ thống đang chấm bài, bạn vui lòng đợi xíu nhé!</h3>
         <div class="step-list">
-          <div class="step-row" id="stepSpell">⏳ 1. Kiểm tra chính tả & ngữ pháp (Harper)…</div>
-          ${useAI ? `<div class="step-row" id="stepAI">⏳ 2. AI (${esc(FA.ai.model("writing"))}) chấm mức bám sát câu hỏi (10–40 giây)…</div>` : `<div class="step-row done">✓ 2. Chấm nội dung bám sát câu hỏi (từ khóa)</div>`}
+          <div class="step-row" id="stepSpell">⏳ 1. Kiểm tra chính tả & ngữ pháp…</div>
+          ${useAI ? `<div class="step-row" id="stepAI">⏳ 2. Đánh giá nội dung & mức bám sát câu hỏi…</div>` : `<div class="step-row done">✓ 2. Chấm nội dung bám sát câu hỏi</div>`}
         </div>
       </div></div></div>`;
       let spellOk = false;
@@ -1887,7 +1887,7 @@
             aiNote = st.sttErr === "not-allowed" ? "Trình duyệt không cho dùng nhận dạng giọng nói (hãy cho phép micro) nên AI chưa chấm được." : st.sttErr === "network" ? "Nhận dạng giọng nói bị lỗi kết nối nên AI chưa chấm được (kiểm tra mạng; trình duyệt như Brave, Opera, Cốc Cốc thường không hỗ trợ dịch vụ này — hãy dùng Chrome hoặc Edge)." : st.sttErr === "service-not-allowed" || st.sttErr === "language-not-supported" ? `Trình duyệt chặn dịch vụ nhận dạng giọng nói (mã lỗi: ${st.sttErr}) nên AI chưa chấm được — với Edge, bật Windows Settings → Privacy & security → Speech → Online speech recognition, hoặc dùng Chrome.`
               : "Không nhận dạng được lời nói nào nên AI chưa chấm được" + (st.sttErr ? ` (mã lỗi: ${st.sttErr})` : " — hãy nói rõ, to và gần micro hơn") + ".";
           } else {
-            app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty"><div class="big">⏳</div><p>AI đang chấm điểm Speaking…<br>Bạn đã làm rất tốt! Điểm của bạn sẽ có ngay sau đây!</p></div></div></div>`;
+            app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty"><div class="big">⏳</div><h3 class="mb-1">Hệ thống đang chấm bài, bạn vui lòng đợi xíu nhé!</h3><p class="muted mb-0">Bạn đã làm rất tốt — điểm của bạn sẽ có ngay sau đây.</p></div></div></div>`;
             let ok = true;
             if (FA.plan) {
               const q = await FA.plan.useAI();
