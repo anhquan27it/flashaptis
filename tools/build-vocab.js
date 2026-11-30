@@ -7,11 +7,13 @@
    Kết quả:
      public/data/vocab/<idBộ>.js  — mỗi bộ một file, flashcards.js chỉ tải khi mở bộ đó
      public/data/vocab-index.js   — danh sách bộ (tên, emoji, số thẻ, file) — nhỏ, nạp ở flashcards.html + index.html
-   Thẻ: w từ · t loại từ · m nghĩa · u cấu trúc/cách dùng · x ví dụ 1 · x2 ví dụ 2 (không có phiên âm). */
+   Thẻ: w từ · p phiên âm IPA · t loại từ · m nghĩa · u cấu trúc/cách dùng · x ví dụ 1 · x2 ví dụ 2. */
 const fs = require("fs"), path = require("path"), os = require("os"), { execFileSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
 const OUT_DIR = path.join(ROOT, "public/data/vocab");
 const PY = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+const IPA_PATH = path.join(__dirname, "ipa-map.json");
+const IPA = fs.existsSync(IPA_PATH) ? JSON.parse(fs.readFileSync(IPA_PATH, "utf8")) : {};
 
 function readDir(dir) {
   const tmp = path.join(os.tmpdir(), "fa-vocab-" + process.pid + ".json");
@@ -32,9 +34,11 @@ function addCard(cards, seen, where, c) {
   const k = c.w.toLowerCase();
   if (seen.has(k)) throw new Error(`${where}: trùng từ "${c.w}"`);
   seen.add(k);
-  if (!c.x2) delete c.x2;
-  if (!c.u) delete c.u;
-  cards.push(c);
+  const ipa = IPA[c.w] || IPA[k];
+  const card = ipa ? { w: c.w, p: ipa, t: c.t, m: c.m, u: c.u, x: c.x, x2: c.x2 } : c;
+  if (!card.x2) delete card.x2;
+  if (!card.u) delete card.u;
+  cards.push(card);
 }
 
 /* ---------- 23 chủ đề ---------- */

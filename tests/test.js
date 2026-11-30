@@ -243,6 +243,7 @@ test("Flashcard CEFR + chủ đề (data/vocab-index.js + data/vocab/*.js): đ�
     const seen = new Set();
     for (const c of d.cards) {
       assert.ok(c.w && c.m && c.u && c.x && c.x2, m.id + ": thẻ thiếu trường " + JSON.stringify(c));
+      assert.ok(c.p && /^\/[^/]+\/$/.test(c.p), m.id + ": thiếu/sai phiên âm IPA cho " + c.w);
       assert.ok(POS.has(c.t), m.id + ": loại từ lạ " + c.t);
       assert.ok(!seen.has(c.w.toLowerCase()), m.id + ": trùng từ " + c.w);
       seen.add(c.w.toLowerCase());

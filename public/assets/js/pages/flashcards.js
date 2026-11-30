@@ -179,7 +179,7 @@
         if (hits.length >= 31) break;
       }
       res.innerHTML = `<div class="card mb-2" style="padding:10px 14px">${hits.length ? hits.slice(0, 30).map(([d, c]) => `<div class="fc-vocab-row">
-          <div style="min-width:0"><div><b>${esc(c.w)}</b> <span class="pill gray">${esc(c.t)}</span> <a class="pill" href="#${d.id}/list/${encodeURIComponent(c.w)}">${d.emoji} ${esc(d.name)}</a></div>
+          <div style="min-width:0"><div><b>${esc(c.w)}</b>${c.p ? ` <span class="fc-ipa-sm">${esc(c.p)}</span>` : ""} <span class="pill gray">${esc(c.t)}</span> <a class="pill" href="#${d.id}/list/${encodeURIComponent(c.w)}">${d.emoji} ${esc(d.name)}</a></div>
             <div style="color:var(--orange-700);font-weight:600;font-size:.94rem">${esc(c.m)}</div>
             ${c.u ? `<div class="muted" style="font-size:.84rem">${esc(c.u)}</div>` : ""}
             <div class="muted" style="font-size:.84rem;font-style:italic">“${esc(c.x)}”</div></div>
@@ -233,7 +233,7 @@
             const kn = !!KL[did(deck, c) + "|" + c.w];
             return `<div class="fc-vocab-row">
               <div style="min-width:0">
-                <div><b>${esc(c.w)}</b> ${c.p ? `<span class="muted" style="font-size:.86rem">${esc(c.p)}</span>` : ""} <span class="pill gray">${esc(c.t)}</span>${c._dn ? ` <span class="pill">${esc(c._dn)}</span>` : ""}</div>
+                <div><b>${esc(c.w)}</b> ${c.p ? `<span class="fc-ipa-sm">${esc(c.p)}</span>` : ""} <span class="pill gray">${esc(c.t)}</span>${c._dn ? ` <span class="pill">${esc(c._dn)}</span>` : ""}</div>
                 <div style="color:var(--orange-700);font-weight:600;font-size:.94rem">${esc(c.m)}</div>
                 ${c.u ? `<div class="muted" style="font-size:.84rem">📐 ${esc(c.u)}</div>` : ""}
                 <div class="muted" style="font-size:.84rem;font-style:italic">${exHTML(c)}</div>
@@ -307,10 +307,12 @@
         return;
       }
       const c = queue[0];
-      const front = reverse ? `<div class="fc-mean" style="font-size:1.8rem">${esc(c.m)}</div><div class="fc-type"><span class="pill gray">${esc(c.t)}</span></div>`
-        : `<div class="fc-word">${esc(c.w)}</div>${c.p ? `<div class="fc-ipa">${esc(c.p)}</div>` : ""}<div class="fc-type"><span class="pill gray">${esc(c.t)}</span></div>`;
+      const wLong = c.w.length > 18 ? " long" : "";
+      const ipaEl = c.p ? `<div class="fc-ipa" title="Phiên âm quốc tế IPA">${esc(c.p)}</div>` : "";
+      const front = reverse ? `<div class="fc-mean" style="font-size:1.75rem">${esc(c.m)}</div><div class="fc-type"><span class="pill gray">${esc(c.t)}</span></div>`
+        : `<div class="fc-word${wLong}">${esc(c.w)}</div>${ipaEl}<div class="fc-type"><span class="pill gray">${esc(c.t)}</span></div>`;
       const usage = c.u ? `<div class="fc-use">📐 ${esc(c.u)}</div>` : "";
-      const back = reverse ? `<div class="fc-word" style="font-size:2rem">${esc(c.w)}</div>${c.p ? `<div class="fc-ipa">${esc(c.p)}</div>` : ""}${usage}<div class="fc-ex mt-2">${exHTML(c)}</div>`
+      const back = reverse ? `<div class="fc-word fc-word-back${wLong}">${esc(c.w)}</div>${ipaEl}${usage}<div class="fc-ex mt-1">${exHTML(c)}</div>`
         : `<div class="fc-mean">${esc(c.m)}</div>${usage}<div class="fc-ex">${exHTML(c)}</div>`;
       app.innerHTML = shell(`
         <div class="progress-meta" style="max-width:720px;margin:0 auto 10px;align-items:center"><span>Còn ${queue.length} thẻ${c._dn ? ` · ${esc(c._dn)}` : ""}${isKnown(did(deck, c), c.w) ? " · ✅ Đã thuộc" : ""}</span>${queue.length > 1 ? `<button type="button" class="fc-reshuf" id="reshuf" title="Xáo ngẫu nhiên các thẻ còn lại (phím R)">🔀 Trộn lại</button>` : ""}</div>
