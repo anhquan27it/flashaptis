@@ -201,6 +201,8 @@
     const K0 = known();
     let onlyNew = deck.cards.some((c) => !K0[did(deck, c) + "|" + c.w]) && deckKnown(deck, K0) > 0;
     let reverse = false, showList = !!(opt && opt.list), search = (opt && opt.search) || "", slide = false;
+    const LIST_STEP = 200;
+    let listLimit = LIST_STEP;
     let queue, flipped = false;
     // 🔀 trộn thẻ: bật = thứ tự ngẫu nhiên, tắt = đúng thứ tự trong bộ (nhớ lựa chọn trên máy)
     let shuffleOn = FA.store.get("fc-shuffle", true) !== false;
@@ -225,7 +227,9 @@
       setKeys(null);
       const q = search.trim().toLowerCase();
       const all = deck.cards.filter((c) => !q || c.w.toLowerCase().includes(q) || c.m.toLowerCase().includes(q));
-      const LIMIT = 300, rows = all.slice(0, LIMIT); // bộ lớn: vẽ tối đa 300 dòng cho nhẹ máy
+      const rows = all.slice(0, listLimit);
+      const remain = all.length - rows.length;
+      const nextBatch = Math.min(LIST_STEP, remain);
       const KL = known();
       app.innerHTML = shell(`
         <input class="inp mb-2" id="fcSearch" value="${esc(search)}" placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt…">
@@ -247,15 +251,31 @@
             </div>`;
           }).join("") : `<div class="card empty"><p class="mb-0">Không tìm thấy từ nào khớp “${esc(search)}”.</p></div>`}
         </div>
-        ${all.length > LIMIT ? `<p class="muted center" style="font-size:.88rem">Đang hiện ${LIMIT}/${all.length} từ — gõ vào ô tìm kiếm để lọc.</p>` : ""}`);
+        ${remain > 0 ? `<div class="center mt-2">
+          <p class="muted mb-1" style="font-size:.88rem">Đang hiện <b>${rows.length}/${all.length}</b> từ</p>
+          <div class="row" style="justify-content:center;gap:8px">
+            <button type="button" class="btn btn-primary btn-sm" id="fcLoadMore">Xem thêm ${nextBatch} từ</button>
+            ${remain > LIST_STEP ? `<button type="button" class="btn btn-outline btn-sm" id="fcShowAll">Hiện tất cả (${all.length})</button>` : ""}
+          </div>
+        </div>` : (all.length > LIST_STEP ? `<p class="muted center mt-2" style="font-size:.86rem">Đã hiện đủ ${all.length}/${all.length} từ.</p>` : "")}`);
       const inp = app.querySelector("#fcSearch");
       inp.oninput = () => {
         search = inp.value;
+        listLimit = LIST_STEP;
         const pos = inp.selectionStart;
         drawList();
         const ni = app.querySelector("#fcSearch");
         if (ni) { ni.focus(); ni.setSelectionRange(pos, pos); }
       };
+      const redrawKeepScroll = () => {
+        const y = window.scrollY;
+        drawList();
+        window.scrollTo(0, y);
+      };
+      const moreBtn = app.querySelector("#fcLoadMore");
+      if (moreBtn) moreBtn.onclick = () => { listLimit += LIST_STEP; redrawKeepScroll(); };
+      const allBtn = app.querySelector("#fcShowAll");
+      if (allBtn) allBtn.onclick = () => { listLimit = all.length; redrawKeepScroll(); };
       app.querySelectorAll("[data-say]").forEach((b) => (b.onclick = () => {
         const c = rows[+b.dataset.say];
         FA.speak(c.w + ". " + c.x, { gender: "f", rate: 0.9 }).catch(() => FA.toast("Trình duyệt không hỗ trợ giọng đọc."));
@@ -263,13 +283,13 @@
       app.querySelectorAll("[data-star]").forEach((b) => (b.onclick = () => {
         const c = rows[+b.dataset.star];
         toggleStar(did(deck, c), c.w);
-        drawList();
+        redrawKeepScroll();
       }));
       app.querySelectorAll("[data-kn]").forEach((b) => (b.onclick = () => {
         const c = rows[+b.dataset.kn];
         setKnown(did(deck, c), c.w, !isKnown(did(deck, c), c.w));
         build();
-        drawList();
+        redrawKeepScroll();
       }));
       bindTop();
     }
