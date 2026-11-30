@@ -129,7 +129,7 @@
               <span class="eyebrow">Mục tiêu ${esc(r.target.level)} · Overall ≥ ${r.target.overall}/200</span>
               <div class="row mb-0" style="gap:8px">${countdown}<span class="pill ${r.streak ? "green" : "gray"}">🔥 Chuỗi ${r.streak} ngày</span><span class="pill gray">📅 ${r.activeDays}/14 ngày có học</span></div>
               <div class="mt-2">
-                <div class="row" style="align-items:baseline;gap:8px"><b style="font-family:var(--font-head);font-size:1.7rem;color:var(--orange-600)">${r.overall.latest}</b><span class="muted">/200 ước lượng gần nhất${r.overall.scored < 4 ? ` · mới có điểm ${r.overall.scored}/4 kỹ năng` : ""}</span>${r.overall.reached ? `<span class="pill green">✓ Đạt mục tiêu</span>` : ""}</div>
+                <div class="row" style="align-items:center;gap:8px"><b style="font-family:var(--font-head);font-size:1.7rem;color:var(--orange-600)">${r.overall.latest}</b><span class="muted">/200 ước lượng gần nhất${r.overall.scored < 4 ? ` · mới có điểm ${r.overall.scored}/4 kỹ năng` : ""}</span><span class="est-badge">ℹ️ Điểm tham khảo, không phải điểm chính thức</span>${r.overall.reached ? `<span class="pill green">✓ Đạt mục tiêu</span>` : ""}</div>
                 <div class="progress mt-1" title="So với mục tiêu ${r.target.overall}"><i style="width:${r.overall.pct}%"></i></div>
               </div>
               ${r.complete ? `<p class="mt-2 mb-0"><b>🎉 Bạn đã hoàn thành toàn bộ lộ trình!</b> Hãy duy trì bằng cách luyện đề đều đặn.</p>`

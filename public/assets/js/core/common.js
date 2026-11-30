@@ -142,7 +142,10 @@
           <div class="mt-1" style="font-size:.8rem">Aptis là nhãn hiệu của British Council. FlashAptis là dự án học tập độc lập, không liên kết với British Council. Điểm trên web chỉ mang tính ước lượng.</div>
         </div>
         <div>
-          <a href="exam.html">Luyện đề</a><a href="flashcards.html">Flashcard</a><a href="grammar.html">Ngữ pháp</a><a href="tips.html">Mẹo</a><a href="guide.html">Cấu trúc đề</a><a href="calculator.html">Tính điểm</a>
+          <a href="exam.html">Luyện đề</a><a href="flashcards.html">Flashcard</a><a href="grammar.html">Ngữ pháp</a><a href="tips.html">Mẹo</a><a href="guide.html">Cấu trúc đề</a><a href="calculator.html">Tính điểm</a><a href="pricing.html">Gói Pro</a>
+          <div class="mt-2" style="font-size:.86rem">
+            <a href="privacy.html#privacy"><b>Chính sách quyền riêng tư</b></a><a href="privacy.html#terms"><b>Điều khoản sử dụng</b></a>
+          </div>
         </div>
       </div>
       <div class="container made-by">

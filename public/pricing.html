@@ -26,7 +26,29 @@
 
     <div class="card mt-3" id="payArea"></div>
 
-    <p class="muted mt-2" style="font-size:.86rem">Lượt AI tính theo ngày (giờ Việt Nam), hết ngày tự làm mới; lượt không dùng không cộng dồn. Không đăng nhập vẫn làm được các đề Free, nhưng AI chấm cần đăng nhập để đếm lượt. Pro được kích hoạt sau khi admin xác nhận đã nhận tiền; gia hạn khi đang còn Pro thì cộng tiếp <span id="daysTxt">30</span> ngày vào ngày hết hạn hiện tại.</p>
+    <div class="card mt-3" id="payPolicy">
+      <span class="eyebrow">Minh bạch thanh toán</span>
+      <h2 class="mt-1 mb-0" style="font-size:1.3rem">📋 Quy trình kích hoạt & Chính sách Pro</h2>
+      <div class="policy-grid">
+        <div class="policy-item">
+          <h4>⏱️ Thời gian kích hoạt dự kiến</h4>
+          <p>Thường kích hoạt trong <b>5–15 phút</b> (khung giờ <b>08:00–22:00</b> hằng ngày) sau khi admin xác nhận giao dịch. Nếu chuyển khoản ban đêm hoặc cuối tuần, thời gian xử lý tối đa trong vòng <b>24 giờ</b>.</p>
+        </div>
+        <div class="policy-item">
+          <h4>📝 Hướng dẫn nội dung chuyển khoản</h4>
+          <p>Quét mã QR để tự điền sẵn số tiền và nội dung. Nếu chuyển thủ công, vui lòng ghi <b>chính xác mã nội dung</b> hiển thị trong khung QR rồi bấm nút <b>“Tôi đã chuyển khoản”</b> để hệ thống ghi nhận.</p>
+        </div>
+        <div class="policy-item">
+          <h4>🔄 Chính sách gia hạn & hoàn tiền</h4>
+          <p><b>Gia hạn:</b> Cộng dồn thêm <span id="daysTxt">30</span> ngày vào ngày hết hạn hiện tại; hệ thống <b>không tự động gia hạn / không tự trừ tiền</b>.<br><b>Hoàn tiền:</b> Hoàn <b>100%</b> nếu chuyển nhầm, trùng giao dịch hoặc lỗi kỹ thuật không kích hoạt được trong 24 giờ. Gói đã kích hoạt và sử dụng bình thường không hoàn tiền giữa kỳ.</p>
+        </div>
+        <div class="policy-item">
+          <h4>💬 Liên hệ khi thanh toán bị chậm</h4>
+          <p>Nếu quá <b>30 phút</b> (trong khung 08:00–22:00) chưa thấy lên Pro hoặc lỡ ghi sai nội dung chuyển khoản, hãy nhắn ngay cho đội ngũ hỗ trợ kèm <b>email tài khoản + ảnh biên lai</b>: <span id="payContactLinks"></span></p>
+        </div>
+      </div>
+      <p class="muted mt-2 mb-0" style="font-size:.84rem">Lượt chấm tự động tính theo ngày (giờ Việt Nam), hết ngày tự làm mới và không cộng dồn. Xem thêm <a href="privacy.html#terms">Điều khoản sử dụng</a> & <a href="privacy.html#privacy">Chính sách quyền riêng tư</a>.</p>
+    </div>
   </div></main>
 
   <script src="assets/js/core/common.js"></script>
@@ -35,8 +57,12 @@
   <script src="assets/js/firebase/plan.js"></script>
   <script>
     FA.renderShell("pricing");
-    const P = FA.PLAN, esc = FA.esc, plan = FA.plan;
+    const P = FA.PLAN, esc = FA.esc, plan = FA.plan, C = FA.CONTACT || {};
     document.getElementById("daysTxt").textContent = P.days;
+    const contactEl = document.getElementById("payContactLinks");
+    if (contactEl && C.messenger) {
+      contactEl.innerHTML = `<a href="${esc(C.messenger)}" target="_blank" rel="noopener" style="font-weight:600">Nhắn Messenger</a>${C.facebook ? ` · <a href="${esc(C.facebook)}" target="_blank" rel="noopener">Facebook hỗ trợ</a>` : ""}.`;
+    }
 
     function drawPlans() {
       const pro = plan.isPro(), u = plan.user();
@@ -105,7 +131,7 @@
       area.innerHTML = `
         <h3>Thanh toán</h3>
         <p class="mb-0">Tài khoản: <b>${esc(u.email || u.displayName || "")}</b> · Gói hiện tại: <b>${plan.name()}</b>${plan.isPro() ? ` (đến ${plan.fmtDay(plan.proUntil())})` : ""} · AI hôm nay: ${plan.aiUsed()}/${plan.aiLimit()} lượt${plan.isAdmin() ? ` · <a href="admin.html">Trang admin →</a>` : ""}</p>
-        ${pending ? `<div class="explain">⏳ Yêu cầu gửi lúc ${FA.fmtDate(pending.createdAt)} đang chờ admin xác nhận. Pro sẽ tự bật khi được duyệt — tải lại trang để cập nhật.</div>` : ""}
+        ${pending ? `<div class="explain">⏳ Yêu cầu gửi lúc ${FA.fmtDate(pending.createdAt)} đang chờ admin xác nhận (dự kiến 5–15 phút khung 08:00–22:00, tối đa 24 giờ). Pro sẽ tự bật khi được duyệt — tải lại trang để cập nhật.${C.messenger ? ` Nếu quá 30 phút chưa thấy kích hoạt, <a href="${esc(C.messenger)}" target="_blank" rel="noopener"><b>nhắn Messenger hỗ trợ ngay →</b></a>` : ""}</div>` : ""}
         ${showQR || pending ? qr : `<p class="muted mt-1 mb-0">Bấm “${plan.isPro() ? "Gia hạn Pro" : "Nâng cấp Pro"}” ở trên để lấy mã QR.</p>`}
         ${hist}`;
       area.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => FA.copy(b.dataset.copy, b)));

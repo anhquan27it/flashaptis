@@ -460,7 +460,7 @@
                 <div class="ring-lg" style="--p:${Math.round((ov / 200) * 100)}"><div><b>${ov}</b><span>/200</span></div></div>
                 <div>
                   <span class="eyebrow">Overall ước lượng (${mode === "latest" ? "lần gần nhất" : "điểm cao nhất"})</span>
-                  <div class="row"><span class="cefr-badge">${ovLv}</span><span class="muted">· ${ovNext(ov)}</span></div>
+                  <div class="row"><span class="cefr-badge">${ovLv}</span><span class="est-badge">ℹ️ Điểm tham khảo, không phải điểm chính thức</span><span class="muted">· ${ovNext(ov)}</span></div>
                   <p class="muted mt-1 mb-0" style="font-size:.9rem">${miss.length ? `Còn ${miss.length} kỹ năng chưa thi (${esc(miss.join(", "))}) — hoàn thành đủ 4 kỹ năng chính để ước lượng Overall sát hơn.` : "Đã có điểm cả 4 kỹ năng chính (Listening + Reading + Speaking + Writing)."}</p>
                   <div class="breakdown">
                     ${CORE_SKILLS.map((k) => {
@@ -681,7 +681,9 @@
         <div class="crumbs"><a href="#/${skill}">← Chọn đề</a> / ${esc(test.title)}</div>
         <h1 class="page-title">${esc(test.title)} — ${esc(S.name)}</h1>
         <div class="card intro-box mt-2"><ul>${INTRO[skill].map((x) => `<li>${x}</li>`).join("")}</ul></div>
-        ${skill === "speaking" ? `<div class="card mt-2" style="padding:14px 18px"><div class="row" style="gap:10px"><span>🎙️ <b>Kiểm tra thiết bị trước khi nói</b></span><div class="spacer"></div><button type="button" class="btn btn-outline btn-sm" id="testMicBtn">Thử micro</button></div><div class="muted mt-1" id="testMicSt" style="font-size:.86rem">${FA.speakAI && FA.speakAI.supported() ? "✓ Trình duyệt hỗ trợ nhận dạng giọng nói để AI chấm Speaking." : "ℹ️ Trình duyệt này không hỗ trợ nhận dạng giọng nói (nên dùng Chrome/Edge để AI chấm; vẫn có thể ghi âm & tự chấm)."}</div></div>` : ""}
+        ${skill === "speaking" ? `<div class="card mt-2" style="padding:14px 18px"><div class="row" style="gap:10px"><span>🎙️ <b>Kiểm tra thiết bị trước khi nói</b></span><div class="spacer"></div><button type="button" class="btn btn-outline btn-sm" id="testMicBtn">Thử micro</button></div><div class="muted mt-1" id="testMicSt" style="font-size:.86rem">${FA.speakAI && FA.speakAI.supported() ? "✓ Trình duyệt hỗ trợ nhận dạng giọng nói để chấm Speaking." : "ℹ️ Trình duyệt này không hỗ trợ nhận dạng giọng nói (nên dùng Chrome/Edge để chấm tự động; vẫn có thể ghi âm & tự chấm)."}</div></div>` : ""}
+        ${skill === "writing" ? `<div class="privacy-note"><span>🔒</span><div><b>Quyền riêng tư bài viết:</b> Bản nháp và lịch sử bài làm lưu trên trình duyệt (và đồng bộ vào tài khoản cá nhân nếu bạn đăng nhập) để bạn xem lại. Khi nộp bài, văn bản được gửi đến hệ thống chấm tự động để trả điểm tham khảo & nhận xét, không chia sẻ cho mục đích quảng cáo. <a href="privacy.html#privacy">Chính sách quyền riêng tư →</a></div></div>` : ""}
+        ${skill === "speaking" ? `<div class="privacy-note"><span>🔒</span><div><b>Quyền riêng tư bản ghi âm:</b> Âm thanh micro chỉ lưu <b>tạm thời trong trình duyệt</b> để bạn nghe lại ngay sau khi nói và <b>tự động xóa khi đóng trang</b> (không tải file ghi âm lên máy chủ). Phần văn bản nhận dạng giọng nói chỉ dùng để chấm điểm tham khảo và lưu lịch sử cá nhân. <a href="privacy.html#privacy">Chính sách quyền riêng tư →</a></div></div>` : ""}
         ${ttsWarn ? `<div class="explain">⚠️ Trình duyệt của bạn không hỗ trợ giọng đọc. Hãy dùng Chrome, Edge hoặc Safari bản mới.</div>` : ""}
         ${draft ? `<div class="explain">💾 Có bản nháp lưu lúc <b>${FA.fmtDate(draft.savedAt)}</b> (còn <b>${FA.fmtTime(draft.leftSec || 0)}</b>). Bạn có thể làm tiếp ngay.</div>` : ""}
         <div class="row mt-3">
@@ -783,7 +785,7 @@
     };
     if (canCelebrate()) armCeleb(o.skill === "writing" ? 2500 : 900);
     const titleOf = (s) => (s >= 40 ? "Xuất sắc! 🎉" : s >= 26 ? "Làm tốt lắm! 💪" : "Cố lên, luyện thêm nhé! 🔥");
-    const cefrHTML = (c) => (c ? `<span class="cefr-badge">${c}</span><span class="muted">bậc CEFR ước lượng</span>` : `<span class="muted">Grammar & Vocabulary không quy đổi CEFR riêng</span>`);
+    const cefrHTML = (c) => (c ? `<span class="cefr-badge">${c}</span><span class="est-badge">ℹ️ Điểm tham khảo, không phải điểm chính thức</span>` : `<span class="muted">Grammar & Vocabulary không quy đổi CEFR riêng</span><span class="est-badge">ℹ️ Điểm tham khảo</span>`);
     const breakHTML = (bd) => (bd || []).map((b) => `
                 <div class="bar-row"><span>${esc(b.label)}</span><div class="progress"><i style="width:${b.total ? Math.round((b.got / b.total) * 100) : 0}%"></i></div><b>${b.got}/${b.total}</b></div>`).join("");
     app.innerHTML = `
@@ -2466,6 +2468,7 @@
             <li>🎧 Bật loa/tai nghe cho phần Listening.</li>
           </ul>
           <div class="card intro-box mt-2"><ul>${MOCK_RULES.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+          <div class="privacy-note"><span>🔒</span><div><b>Quyền riêng tư Writing & Speaking:</b> Bài viết lưu ở lịch sử cá nhân và gửi qua hệ thống chấm để trả nhận xét; bản ghi âm Speaking chỉ lưu tạm trên trình duyệt và tự xóa khi đóng trang. <a href="privacy.html#privacy">Xem chi tiết →</a></div></div>
           <label class="mock-agree"><input type="checkbox" id="agree"> Tôi đã đọc nội quy và tự làm bài, không tra cứu tài liệu hay dùng AI.</label>
           <div class="row mt-2">
             <button class="btn btn-primary btn-lg" id="enterBtn" disabled>Vào phòng thi & bắt đầu</button>
@@ -2591,7 +2594,7 @@
         <div style="flex:1">
           <span class="eyebrow">Kết quả Full Test · ${esc(m.title)}</span>
           <h2 class="mb-0">${rec.status === "done" ? "Hoàn thành bài thi! 🎉" : rec.status === "terminated" ? "Bài thi bị dừng" : "Bài thi kết thúc sớm"}</h2>
-          <div class="row mt-1"><span class="cefr-badge">${esc(rec.cefr)}</span><span class="muted">bậc CEFR Overall ước lượng (Listening + Reading + Speaking + Writing)</span></div>
+          <div class="row mt-1"><span class="cefr-badge">${esc(rec.cefr)}</span><span class="est-badge">ℹ️ Điểm tham khảo, không phải điểm chính thức</span><span class="muted">Overall (Listening + Reading + Speaking + Writing)</span></div>
           <div class="mock-scores">${MOCK_ORDER.map((k) => `<div class="${k === "grammar" ? "g" : ""}"><span>${SKILLS[k].icon} ${esc(short(k))}</span><b>${rec.scores[k] == null ? "–" : rec.scores[k]}<small>/50</small></b><em>${tileNote(k)}</em></div>`).join("")}</div>
           ${rec.status === "terminated" ? `<div class="explain mt-1">⛔ ${rec.strikes > 1 ? `Bạn đã rời màn hình thi ${rec.strikes} lần` : "Bạn đã rời màn hình thi"}${run.endReason ? ` (${esc(run.endReason.replace(/\.$/, ""))})` : ""} nên bài thi tự nộp phần đang làm và dừng. Các phần chưa làm tính 0 điểm.</div>` : rec.status === "aborted" ? `<div class="explain mt-1">⏹ Bạn đã kết thúc sớm — các phần chưa làm tính 0 điểm.</div>` : ""}
           ${rec.strikes && rec.status !== "terminated" ? `<p class="muted mb-0 mt-1" style="font-size:.88rem">⚠️ Ghi nhận ${rec.strikes} lần rời màn hình trong lúc thi.</p>` : ""}
