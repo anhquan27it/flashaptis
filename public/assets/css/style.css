@@ -72,7 +72,7 @@ button { font-family: inherit; }
   transition: box-shadow .2s, background-color .2s;
 }
 .site-header.scrolled { background: rgba(255, 251, 247, .99); box-shadow: 0 6px 24px -14px rgba(124, 45, 18, .28); }
-.site-header .container { display: flex; align-items: center; gap: 16px; height: 76px; max-width: 1480px; } /* rộng hơn nội dung trang để menu chữ to vẫn đủ chỗ */
+.site-header .container { display: flex; align-items: center; gap: 16px; height: 76px; max-width: none; }
 .logo {
   font-family: var(--font-head); font-weight: 700; font-size: 1.35rem;
   color: var(--ink); display: inline-flex; align-items: center; gap: 0; letter-spacing: -.02em;
@@ -1833,7 +1833,7 @@ body {
     top: 10px;
     margin: 10px auto 0;
     width: calc(100% - 32px);
-    max-width: 1420px;
+    max-width: 1600px;
     border: 1.5px solid var(--line-2);
     border-radius: 22px;
     background: #fffcf8;
