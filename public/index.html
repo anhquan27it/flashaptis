@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&display=swap" rel="stylesheet">
-  <script>try{if(localStorage.getItem("flashaptis:theme")==='"dark"')document.documentElement.dataset.theme="dark"}catch(e){}</script>
+  <script>try{if(localStorage.getItem("flashaptis:theme")==='"dark"')document.documentElement.dataset.theme="dark";if(location.protocol!=="file:"&&/\/index\.html$/i.test(location.pathname))history.replaceState(null,"",location.pathname.replace(/index\.html$/i,"")+location.search+location.hash);}catch(e){}</script>
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="assets/js/core/fx.js"></script>
 </head>
@@ -24,7 +24,7 @@
       <div class="container hero-grid">
         <div>
           <span class="pill hot">⚡ Miễn phí · Đăng nhập để lưu tiến trình</span>
-          <h1 class="mt-2">Luyện thi Aptis<br>nhanh như chớp.<span class="accent">Chấm điểm liền tay.</span></h1>
+          <h1 class="mt-2">Luyện thi Aptis<br>Luyện kĩ năng<span class="accent">Chấm điểm liền tay</span></h1>
           <p class="lead">Đủ 5 kỹ năng theo đúng format Aptis ESOL, flashcard từ vựng theo chủ đề, ôn tập nhanh 10 câu mỗi ngày. Làm xong biết điểm và xem giải thích từng câu ngay.</p>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="exam.html">Làm đề miễn phí ngay</a>
@@ -41,11 +41,19 @@
         </div>
         <div style="position:relative">
           <div class="demo-card" id="demo">
-            <div class="demo-top"><span>GRAMMAR · CÂU 7/50</span><span class="timer-badge">24:51</span></div>
-            <div class="q">She _______ to work by bus every day.</div>
-            <div class="demo-opt" data-k="0"><b>A</b> go</div>
-            <div class="demo-opt" data-k="1"><b>B</b> goes</div>
-            <div class="demo-opt" data-k="2"><b>C</b> going</div>
+            <div class="demo-tabs" role="tablist" aria-label="Thử nhanh kỹ năng">
+              <button type="button" class="demo-tab active" data-tab="grammar">🧩 Grammar</button>
+              <button type="button" class="demo-tab" data-tab="vocab">⚡ Từ vựng</button>
+              <button type="button" class="demo-tab" data-tab="listening">🎧 Nghe 5s</button>
+            </div>
+            <div class="demo-top"><span id="demoMeta">GRAMMAR · CÂU 7/50</span><span class="timer-badge" id="demoTimer">24:51</span></div>
+            <div id="demoAudio" class="hidden mt-1"><button type="button" class="btn btn-outline btn-sm" id="demoPlay">🔊 Nghe đoạn mẫu (5s)</button></div>
+            <div class="q" id="demoQ">She _______ to work by bus every day.</div>
+            <div id="demoOpts">
+              <div class="demo-opt" data-k="0"><b>A</b> go</div>
+              <div class="demo-opt" data-k="1"><b>B</b> goes</div>
+              <div class="demo-opt" data-k="2"><b>C</b> going</div>
+            </div>
             <div class="muted" style="font-size:.85rem" id="demoMsg">Thử bấm chọn một đáp án 👆</div>
           </div>
           <div class="demo-result">
@@ -57,7 +65,7 @@
       <div class="container">
         <div class="stats">
           <div class="stat"><b id="statQ">150</b><span>câu Grammar & Vocab có giải thích</span></div>
-          <div class="stat"><b id="statR">3</b><span>đề Reading đủ 5 part</span></div>
+          <div class="stat"><b id="statR">3</b><span>đề Reading đủ 4 part</span></div>
           <div class="stat"><b id="statL">3</b><span>đề Listening đủ 4 part, có giọng đọc</span></div>
           <div class="stat"><b id="statV">120</b><span>flashcard từ vựng theo chủ đề</span></div>
         </div>
@@ -69,22 +77,29 @@
       <div class="container">
         <div class="section-head">
           <span class="eyebrow">Luyện đề</span>
-          <h2>Chọn kỹ năng, làm luôn</h2>
+          <h2>Chọn kỹ năng bạn muốn luyện</h2>
           <p>Đúng format và thời gian đề Aptis ESOL. Nộp bài là có điểm 0–50 kèm lời giải.</p>
         </div>
         <div class="skill-tiles">
           <a class="card skill-tile" href="exam.html#/grammar"><span class="icon">🧩</span><b>Grammar & Vocab</b><small>50 câu · 25 phút</small></a>
           <a class="card skill-tile" href="exam.html#/listening"><span class="icon">🎧</span><b>Listening</b><small>17 câu (25 ý) · 40 phút</small></a>
-          <a class="card skill-tile" href="exam.html#/reading"><span class="icon">📖</span><b>Reading</b><small>5 part · 35 phút</small></a>
+          <a class="card skill-tile" href="exam.html#/reading"><span class="icon">📖</span><b>Reading</b><small>4 part · 35 phút</small></a>
           <a class="card skill-tile" href="exam.html#/writing"><span class="icon">✍️</span><b>Writing</b><small>4 part · 50 phút</small></a>
           <a class="card skill-tile" href="exam.html#/speaking"><span class="icon">🎙️</span><b>Speaking</b><small>4 part · 12 phút</small></a>
         </div>
-        <div class="quick-skills mt-2">
-          <span class="label">Luyện thêm:</span>
-          <a class="chip" href="exam.html#/gym">📚 Ôn tập nhanh 10 câu</a>
-          <a class="chip" href="flashcards.html">⚡ Flashcard từ vựng</a>
-          <a class="chip" href="tips.html">💡 Lộ trình 20 mẹo</a>
-          <a class="chip" href="calculator.html">🧮 Tính điểm → CEFR</a>
+        <div class="bento-row mt-3">
+          <a class="card bento-feat" href="exam.html#/mock">
+            <span class="pill hot">🏁 Mô phỏng thi thật</span>
+            <h3 class="mt-2 mb-1">Full Test 5 phần chuẩn Aptis ESOL</h3>
+            <p class="muted mb-2">Thi liền mạch Grammar, Listening, Reading, Writing và Speaking (~2 giờ 40 phút), ước lượng bậc Overall CEFR ngay sau khi nộp.</p>
+            <span class="go">Vào phòng thi Full Test →</span>
+          </a>
+          <div class="bento-side">
+            <a class="card bento-mini" href="exam.html#/gym"><span class="icon">📚</span><div><b>Ôn tập nhanh 10 câu</b><small>Luyện phản xạ + Sổ câu sai</small></div></a>
+            <a class="card bento-mini" href="flashcards.html"><span class="icon">⚡</span><div><b>Flashcard từ vựng</b><small>A1–C2 & 23 chủ đề</small></div></a>
+            <a class="card bento-mini" href="grammar.html"><span class="icon">📘</span><div><b>Học ngữ pháp</b><small>101 chủ điểm có ví dụ</small></div></a>
+            <a class="card bento-mini" href="calculator.html"><span class="icon">🧮</span><div><b>Tính điểm → CEFR</b><small>Quy đổi 0–200 tức thì</small></div></a>
+          </div>
         </div>
       </div>
     </section>
@@ -92,7 +107,7 @@
     <!-- STEPS -->
     <section class="block" style="background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)">
       <div class="container">
-        <div class="section-head"><span class="eyebrow">Cách dùng</span><h2>Ba bước, không vòng vèo</h2></div>
+        <div class="section-head"><span class="eyebrow">Cách dùng</span><h2>Đơn giản với 3 bước</h2></div>
         <div class="grid grid-3 steps">
           <div class="card step"><h3>Chọn kỹ năng</h3><p class="muted mb-0">Đăng nhập bằng Google hoặc email (miễn phí, không cần số điện thoại) để lưu tiến trình và dùng được trên mọi thiết bị.</p></div>
           <div class="card step"><h3>Làm như thi thật</h3><p class="muted mb-0">Đồng hồ đếm ngược, mỗi lần một câu, đúng nhịp và format đề Aptis ESOL.</p></div>
@@ -107,7 +122,7 @@
         <div class="section-head"><span class="eyebrow">Hỏi đáp</span><h2>Câu hỏi thường gặp</h2></div>
         <details class="faq"><summary>Cần bao nhiêu điểm để đạt B1, B2?</summary><p>Điểm Overall là tổng 4 kỹ năng Listening, Reading, Speaking, Writing (mỗi kỹ năng 0–50, tối đa 200). Theo bảng tham khảo FlashAptis đang dùng: <b>B1 từ 80</b>, <b>B2 từ 120</b>, <b>C1 từ 160</b>. Nhiều nơi còn yêu cầu từng kỹ năng đạt bậc tối thiểu, nên đừng để kỹ năng nào quá thấp. Thử nhập điểm ở trang <a href="calculator.html">Tính điểm</a> để biết còn thiếu bao nhiêu.</p></details>
         <details class="faq"><summary>Grammar & Vocabulary có tính vào điểm tổng không?</summary><p>Không. Phần này vẫn bắt buộc thi, nhưng không cộng vào Overall — nó chỉ được xét khi điểm một kỹ năng nằm sát ranh giới giữa hai bậc. Vì vậy hãy dồn sức cho 4 kỹ năng chính, đặc biệt Speaking và Writing là nơi dễ kéo điểm nhất.</p></details>
-        <details class="faq"><summary>Điểm ở FlashAptis có giống điểm thi thật không?</summary><p>Chỉ là <b>ước lượng</b>. Listening, Reading, Grammar chấm đúng/sai nên khá sát. Writing được chấm tự động theo độ dài, chính tả, ngữ pháp và mức bám sát câu hỏi (có AI hỗ trợ nếu bạn đăng nhập); Speaking do bạn tự chấm theo tiêu chí. Điểm thật do giám khảo British Council chấm và có thể lệch.</p></details>
+        <details class="faq"><summary>Điểm ở FlashAptis có giống điểm thi thật không?</summary><p>Chỉ là <b>ước lượng</b>. Listening, Reading, Grammar chấm đúng/sai nên khá sát. Writing được chấm tự động theo độ dài, chính tả, ngữ pháp và mức bám sát câu hỏi (có AI hỗ trợ nếu bạn đăng nhập). AI chấm Speaking theo bản nhận dạng giọng nói khi có kết quả nhận dạng. Điểm thật do giám khảo British Council chấm và có thể lệch.</p></details>
         <details class="faq"><summary>Nên ôn kỹ năng nào trước khi chỉ còn ít thời gian?</summary><p>Làm một đề mỗi kỹ năng để biết điểm yếu, rồi ưu tiên kỹ năng thấp nhất. Writing và Speaking tăng điểm nhanh nhất nếu bạn học thuộc khung trả lời (mở bài – lý do – ví dụ) và viết/nói đủ độ dài. Xem <a href="tips.html">Lộ trình mẹo</a> để ôn theo thứ tự phần thi.</p></details>
         <details class="faq"><summary>Free và Pro khác nhau thế nào?</summary><p>Free (0đ) làm được 2 đề đầu mỗi kỹ năng, AI chấm Writing 3 lượt/ngày. Pro (50.000đ/30 ngày) mở toàn bộ đề và 6 lượt AI/ngày, thanh toán bằng QR chuyển khoản. Xem chi tiết ở trang <a href="pricing.html">Gói Pro</a>.</p></details>
         <details class="faq"><summary>Có cần đăng nhập không? Kết quả lưu ở đâu?</summary><p>Flashcard, Mẹo và trang Ngữ pháp dùng được ngay không cần đăng nhập — khi đó tiến độ chỉ lưu trên trình duyệt đang dùng. Luyện đề, Ôn tập, Full Test và Dashboard lộ trình cần đăng nhập (Google hoặc email). Đã đăng nhập thì <b>đồng bộ theo tài khoản</b>: lịch sử làm bài, sổ câu sai, mục tiêu lộ trình, chuỗi ngày, từ đã thuộc/từ khó, chủ điểm ngữ pháp đã học, mẹo đã làm. <b>Chỉ lưu trên máy</b>: bản nháp bài làm dở (tối đa 24 giờ), chế độ sáng/tối và các lựa chọn hiển thị. Bản ghi âm Speaking không được lưu lại.</p></details>
@@ -124,31 +139,98 @@
       </div>
     </section>
   </main>
+  <div class="resume-dock hidden" id="resumeWrap" role="region" aria-label="Tiếp tục bài đang làm dở"></div>
 
   <script src="assets/js/core/common.js"></script>
   <script src="assets/js/firebase/firebase-config.js"></script>
   <script src="assets/js/firebase/cloud.js"></script>
   <script src="assets/js/firebase/plan.js"></script>
   <script>FA.renderShell("home");</script>
-  <script src="data/grammar.js"></script>
-  <script src="data/reading.js"></script>
-  <script src="data/listening.js"></script>
-  <script src="data/vocab.js"></script>
-  <script src="data/vocab-index.js"></script>
+  <script src="data/stats.js"></script>
   <script>
-    // số liệu thật từ ngân hàng đề
-    document.getElementById("statQ").textContent = FA_GRAMMAR.reduce((n, t) => n + t.questions.length, 0);
-    document.getElementById("statR").textContent = FA_READING.length;
-    document.getElementById("statL").textContent = FA_LISTENING.length;
-    document.getElementById("statV").textContent = (FA_VOCAB.reduce((n, d) => n + d.cards.length, 0) + (window.FA_VOCAB_INDEX || []).reduce((n, d) => n + d.n, 0)).toLocaleString("vi-VN");
-    // demo tương tác
-    document.querySelectorAll("#demo .demo-opt").forEach((el) => el.addEventListener("click", () => {
-      document.querySelectorAll("#demo .demo-opt").forEach((x) => x.classList.remove("ok", "bad"));
-      const ok = el.dataset.k === "1";
-      document.querySelector('#demo .demo-opt[data-k="1"]').classList.add("ok");
-      if (!ok) el.classList.add("bad");
-      document.getElementById("demoMsg").innerHTML = ok ? "✓ Chính xác! Chủ ngữ số ít <b>she</b> → <b>goes</b>." : "✗ Chưa đúng. Chủ ngữ số ít <b>she</b> → động từ thêm -es: <b>goes</b>.";
-    }));
+    // số liệu thật từ ngân hàng đề (tải gọn ~0.3 KB thay vì ~1.2 MB dữ liệu đề)
+    if (window.FA_STATS) {
+      document.getElementById("statQ").textContent = FA_STATS.grammarQuestions.toLocaleString("vi-VN");
+      document.getElementById("statR").textContent = FA_STATS.readingTests;
+      document.getElementById("statL").textContent = FA_STATS.listeningTests;
+      document.getElementById("statV").textContent = FA_STATS.vocabCards.toLocaleString("vi-VN");
+    }
+    // banner "Tiếp tục bài đang làm dở" đọc từ localStorage (< 24h)
+    (function () {
+      const NAMES = { grammar: ["🧩", "Grammar"], reading: ["📖", "Reading"], listening: ["🎧", "Listening"], writing: ["✍️", "Writing"] };
+      let latest = null;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || k.indexOf("flashaptis:draft:") !== 0) continue;
+          const d = JSON.parse(localStorage.getItem(k) || "null");
+          if (!d || !d.savedAt || Date.now() - d.savedAt > 24 * 3600 * 1000) continue;
+          const [, , sk, tid] = k.split(":");
+          if (!NAMES[sk] || !tid) continue;
+          if (!latest || d.savedAt > latest.savedAt) latest = { sk, tid, savedAt: d.savedAt, leftSec: d.leftSec || 0 };
+        }
+      } catch (e) {}
+      if (!latest) return;
+      const wrap = document.getElementById("resumeWrap");
+      const [ic, nm] = NAMES[latest.sk];
+      wrap.classList.remove("hidden");
+      wrap.innerHTML = `<div class="card resume-banner"><span class="resume-ic">${ic}</span><div class="resume-info"><b>Bài ${nm} đang làm dở</b><div class="muted" style="font-size:.8rem">Còn ${FA.fmtTime(latest.leftSec)} · ${FA.fmtDate(latest.savedAt)}</div></div><a class="btn btn-primary btn-sm" href="exam.html#/${latest.sk}/${encodeURIComponent(latest.tid)}">▶ Làm tiếp</a><button type="button" class="resume-x" id="resumeClose" aria-label="Ẩn thông báo" title="Ẩn">✕</button></div>`;
+      const closeBtn = document.getElementById("resumeClose");
+      if (closeBtn) closeBtn.onclick = () => wrap.classList.add("hidden");
+    })();
+    // demo tương tác 3 kỹ năng
+    const DEMOS = {
+      grammar: {
+        meta: "GRAMMAR · CÂU 7/50", timer: "24:51",
+        q: "She _______ to work by bus every day.",
+        opts: ["go", "goes", "going"], a: 1,
+        ok: "✓ Chính xác! Chủ ngữ số ít <b>she</b> → <b>goes</b>.",
+        bad: "✗ Chưa đúng. Chủ ngữ số ít <b>she</b> → động từ thêm -es: <b>goes</b>.",
+      },
+      vocab: {
+        meta: "VOCABULARY · B1", timer: "19:40",
+        q: "The 08:15 train was _______ by twenty minutes due to thick fog.",
+        opts: ["delayed", "arrived", "reserved"], a: 0,
+        ok: "✓ Chính xác! <b>delayed</b> = bị hoãn / trễ chuyến.",
+        bad: "✗ Chưa đúng. Bị trễ chuyến do sương mù dùng <b>delayed</b>.",
+      },
+      listening: {
+        meta: "LISTENING · PART 1", timer: "39:15",
+        audio: "Attention passengers. The 08:15 train to Bristol has moved from Platform 3 to Platform 7.",
+        q: "Which platform does the 08:15 train to Bristol leave from?",
+        opts: ["Platform 3", "Platform 7", "Platform 9"], a: 1,
+        ok: "✓ Chuẩn luôn! Thông báo đổi từ Platform 3 sang <b>Platform 7</b>.",
+        bad: "✗ Chưa đúng. Nghe kỹ câu chốt: <i>moved from Platform 3 to <b>Platform 7</b></i>.",
+      },
+    };
+    let curDemo = "grammar";
+    function renderDemo(key) {
+      curDemo = key;
+      const d = DEMOS[key];
+      document.querySelectorAll("#demo .demo-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === key));
+      document.getElementById("demoMeta").textContent = d.meta;
+      document.getElementById("demoTimer").textContent = d.timer;
+      document.getElementById("demoQ").textContent = d.q;
+      const aud = document.getElementById("demoAudio");
+      aud.classList.toggle("hidden", !d.audio);
+      document.getElementById("demoOpts").innerHTML = d.opts.map((o, i) => `<div class="demo-opt" data-k="${i}"><b>${"ABC"[i]}</b> ${o}</div>`).join("");
+      document.getElementById("demoMsg").textContent = d.audio ? "Bấm nghe đoạn mẫu rồi chọn đáp án 🎧" : "Thử bấm chọn một đáp án 👆";
+      document.querySelectorAll("#demo .demo-opt").forEach((el) => el.addEventListener("click", () => {
+        document.querySelectorAll("#demo .demo-opt").forEach((x) => x.classList.remove("ok", "bad"));
+        const ok = +el.dataset.k === d.a;
+        document.querySelector(`#demo .demo-opt[data-k="${d.a}"]`).classList.add("ok");
+        if (!ok) el.classList.add("bad");
+        document.getElementById("demoMsg").innerHTML = ok ? d.ok : d.bad;
+      }));
+    }
+    document.querySelectorAll("#demo .demo-tab").forEach((b) => (b.onclick = () => { FA.stopSpeak(); renderDemo(b.dataset.tab); }));
+    document.getElementById("demoPlay").onclick = () => {
+      const d = DEMOS[curDemo];
+      if (!d.audio) return;
+      if (FA.ttsSupported()) FA.speak(d.audio, { gender: "f" });
+      else document.getElementById("demoMsg").innerHTML = `🔊 <i>“${d.audio}”</i>`;
+    };
+    renderDemo("grammar");
   </script>
 </body>
 </html>

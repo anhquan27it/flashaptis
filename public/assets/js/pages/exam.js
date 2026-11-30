@@ -13,15 +13,15 @@
 
   const SKILLS = {
     speaking: { name: "Speaking", icon: "🎙️", data: window.FA_SPEAKING, time: 12, meta: "4 part · ghi âm trên trình duyệt",
-      desc: "Đồng hồ đếm ngược như phòng thi, máy đọc câu hỏi, bạn thu âm câu trả lời rồi nghe lại và so với bài mẫu." },
+      desc: "• Thời gian đếm ngược như phòng thi, máy đọc câu hỏi<br>• Điểm chấm dựa trên thu âm câu trả lời của bạn<br>• Bạn có thể nghe lại và so với bài mẫu" },
     listening: { name: "Listening", icon: "🎧", data: window.FA_LISTENING, time: 40, meta: "17 câu hỏi (25 ý) · 40 phút",
-      desc: "Đủ 4 part: 13 câu ngắn, 4 người nói, hội thoại, 2 bài độc thoại. Mỗi đoạn nghe tối đa 2 lần, có transcript tô câu chốt." },
+      desc: "• Đủ 4 part: 13 câu ngắn, 4 người nói, hội thoại, 2 bài độc thoại<br> • Mỗi đoạn nghe tối đa 2 lần, có transcript tô đậm câu chủ chốt" },
     grammar: { name: "Grammar & Vocabulary", short: "Grammar", icon: "🧩", data: window.FA_GRAMMAR, time: 25, meta: "50 câu trắc nghiệm · 25 phút",
-      desc: "25 câu ngữ pháp + 25 câu từ vựng, chấm ngay. Sai câu nào hiện luôn giải thích vì sao." },
-    reading: { name: "Reading", icon: "📖", data: window.FA_READING, time: 35, meta: "4–5 part · 35 phút",
-      desc: "Điền từ, sắp xếp câu, ghép ý kiến, chọn tiêu đề đoạn văn. Chấm ngay kèm giải thích." },
+      desc: "• Format: 25 câu ngữ pháp + 25 câu từ vựng<br>• Có lời giải cho các câu sai và chưa làm" },
+    reading: { name: "Reading", icon: "📖", data: window.FA_READING, time: 35, meta: "4 part · 35 phút",
+      desc: "• Điền từ, sắp xếp câu, ghép ý kiến, chọn tiêu đề đoạn văn <br> • Có lời giải cho các câu sai và chưa làm" },
     writing: { name: "Writing", icon: "✍️", data: window.FA_WRITING, time: 50, meta: "4 part · 50 phút",
-      desc: "Đủ 4 part như thi thật, đếm từ tự động. Nộp xong xem bài mẫu đặt cạnh bài mình và điểm ước lượng." },
+      desc: "• Đủ 4 part như thi thật, đếm từ tự động <br>• Có thể xem bài mẫu và điểm ước lượng sau khi nộp bài" },
   };
   const short = (k) => SKILLS[k].short || SKILLS[k].name;
 
@@ -49,6 +49,7 @@
     cleanup.forEach((f) => { try { f(); } catch (e) {} });
     cleanup = [];
     FA.stopSpeak();
+    if (document.body && document.body.classList) document.body.classList.remove("focus-mode");
     running = false;
   }
   window.addEventListener("beforeunload", (e) => {
@@ -95,9 +96,17 @@
     lastHash = location.hash;
     window.scrollTo(0, 0);
     const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+    if (app && app.dataset) {
+      if (SKILLS[parts[0]]) app.dataset.skill = parts[0];
+      else delete app.dataset.skill;
+    }
     if (!parts.length) return viewHub();
     if (parts[0] === "progress") return viewProgress();
-    if (parts[0] === "gym") return needLogin() ? viewLogin(null, null) : parts[1] === "wrong" ? viewGym(true) : viewGym(false);
+    if (parts[0] === "gym") {
+      if (needLogin()) return viewLogin(null, null);
+      if (parts[1] !== "wrong") return viewGym(false);
+      return parts[2] ? viewWrongAttempt(parts[2], parts[3]) : viewGym(true);
+    }
     if (parts[0] === "mock") {
       const m = parts[1] && MOCKS.find((x) => x.id === parts[1]);
       if (!m) return viewMockList();
@@ -186,6 +195,7 @@
           <div class="spacer"></div>
           <div class="exam-bar">
             ${timeMin ? `<div class="timer" id="timer">--:--</div>` : ""}
+            ${!mockRun ? `<button class="btn btn-ghost btn-sm" id="focusBtn" type="button" title="Ẩn thanh điều hướng để tập trung (Esc để thoát)">🎯 Tập trung</button>` : ""}
             ${FA.reportBtn({ live: true }, "Báo lỗi")}
             <button class="btn btn-primary btn-sm" id="submitBtn">Nộp bài</button>
             <button class="btn btn-ghost btn-sm" id="exitBtn">${mockRun ? "Bỏ thi" : "Thoát"}</button>
@@ -194,6 +204,23 @@
         <div id="stage"></div>
       </div></div>`;
     running = true;
+    const focusBtn = app.querySelector("#focusBtn");
+    if (focusBtn && document.body && document.body.classList) {
+      const syncFocus = () => {
+        const on = document.body.classList.contains("focus-mode");
+        focusBtn.textContent = on ? "✕ Thoát tập trung" : "🎯 Tập trung";
+        focusBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      };
+      focusBtn.onclick = () => { document.body.classList.toggle("focus-mode"); syncFocus(); };
+      const onEsc = (e) => {
+        if (e.key === "Escape" && document.body.classList.contains("focus-mode")) {
+          document.body.classList.remove("focus-mode");
+          syncFocus();
+        }
+      };
+      document.addEventListener("keydown", onEsc);
+      cleanup.push(() => document.removeEventListener("keydown", onEsc));
+    }
     app.querySelector("#exitBtn").onclick = async () => {
       if (mockRun) {
         if (await FA.confirm("Kết thúc Full Test ngay? Phần đang làm và các phần chưa làm tính 0 điểm.", { title: "Bỏ Full Test?", okText: "Kết thúc", cancelText: "Làm tiếp", danger: true })) { clearRun(); mockEnd("aborted"); }
@@ -265,7 +292,7 @@
 
   function viewHub() {
     view = "hub";
-    const wrongN = FA.store.get("wrongbook", []).length;
+    const wrongN = FA.getWrongbook().length;
     const stats = progressStats();
     const ov = stats.overall("latest");
     const totalTests = EXAM_ORDER.reduce((n, k) => n + SKILLS[k].data.length, 0);
@@ -369,7 +396,7 @@
     view = "progress";
     const stats = progressStats();
     let mode = "latest";
-    const wrongN = FA.store.get("wrongbook", []).length;
+    const wrongN = FA.getWrongbook().length;
     const fcN = Object.keys(FA.store.get("fc-known", {})).length;
     const tipN = FA.store.get("tips-done", []).length;
     const ovNext = (ov) => {
@@ -378,12 +405,45 @@
       return nx ? `còn ${nx[0] - ov} điểm lên ${nx[1]}` : "đã đạt bậc cao nhất";
     };
 
+    const radarSVG = (bySkill, m) => {
+      const axes = [
+        ["grammar", "Grammar", 160, 18],
+        ["listening", "Listening", 270, 88],
+        ["reading", "Reading", 234, 182],
+        ["writing", "Writing", 86, 182],
+        ["speaking", "Speaking", 50, 88],
+      ];
+      const cx = 160, cy = 114, R = 72;
+      const pt = (i, r) => {
+        const ang = -Math.PI / 2 + (i * 2 * Math.PI) / axes.length;
+        return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+      };
+      const poly = (rFn) => axes.map((_, i) => pt(i, rFn(i)).map((v) => v.toFixed(1)).join(",")).join(" ");
+      const vals = axes.map(([k]) => (bySkill[k][m] ? bySkill[k][m].score : 0));
+      const rings = [20, 35, 50].map((v) => `<polygon class="radar-grid" points="${poly(() => (v / 50) * R)}"/>`).join("");
+      const spokes = axes.map((_, i) => {
+        const [x, y] = pt(i, R);
+        return `<line class="radar-axis" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+      }).join("");
+      const dataPoly = `<polygon class="radar-area" points="${poly((i) => Math.max(4, (vals[i] / 50) * R))}"/>`;
+      const dots = vals.map((v, i) => {
+        const [x, y] = pt(i, Math.max(4, (v / 50) * R));
+        return `<circle class="radar-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>`;
+      }).join("");
+      const labels = axes.map(([k, name, x, y]) => `
+        <text class="radar-lbl" x="${x}" y="${y}" text-anchor="middle">
+          <tspan x="${x}">${name}</tspan><tspan class="radar-value" x="${x}" dy="17">${bySkill[k][m]?.score ?? "—"}</tspan>
+        </text>`).join("");
+      const summary = axes.map(([k, name]) => `${name}: ${bySkill[k][m]?.score ?? "chưa có điểm"}`).join(", ");
+      return `<svg class="radar-svg" viewBox="0 0 320 212" role="img" aria-label="${esc(summary)}">${rings}${spokes}${dataPoly}${dots}${labels}</svg>`;
+    };
+
     const draw = () => {
       const ov = stats.overall(mode);
       const ovLv = FA.toCEFR("overall", ov);
       const miss = CORE_SKILLS.filter((k) => !stats.bySkill[k].latest).map((k) => short(k));
       app.innerHTML = `
-        <div class="page"><div class="container narrow">
+        <div class="page"><div class="container progress-container">
           <div class="crumbs"><a href="#/">← Kỹ năng</a> / Tiến độ & lịch sử</div>
           <div class="row mb-2">
             <div><h1 class="page-title mb-0">📊 Bảng tiến độ học tập</h1></div>
@@ -395,22 +455,28 @@
           </div>
 
           <div class="card">
-            <div class="result-hero">
-              <div class="ring-lg" style="--p:${Math.round((ov / 200) * 100)}"><div><b>${ov}</b><span>/200</span></div></div>
-              <div>
-                <span class="eyebrow">Overall ước lượng (${mode === "latest" ? "lần gần nhất" : "điểm cao nhất"})</span>
-                <div class="row"><span class="cefr-badge">${ovLv}</span><span class="muted">· ${ovNext(ov)}</span></div>
-                <p class="muted mt-1 mb-0" style="font-size:.9rem">${miss.length ? `Còn ${miss.length} kỹ năng chưa thi (${esc(miss.join(", "))}) — hoàn thành đủ 4 kỹ năng chính để ước lượng Overall sát hơn.` : "Đã có điểm cả 4 kỹ năng chính (Listening + Reading + Speaking + Writing)."}</p>
-                <div class="breakdown">
-                  ${CORE_SKILLS.map((k) => {
-                    const pick = stats.bySkill[k][mode];
-                    const sc = pick ? pick.score : 0;
-                    return `<div class="bar-row"><span>${SKILLS[k].icon} ${esc(short(k))}</span><div class="progress"><i style="width:${sc * 2}%"></i></div><b>${pick ? `${sc}/50` : "—"}</b></div>`;
-                  }).join("")}
+            <div class="progress-hero-grid">
+              <div class="result-hero">
+                <div class="ring-lg" style="--p:${Math.round((ov / 200) * 100)}"><div><b>${ov}</b><span>/200</span></div></div>
+                <div>
+                  <span class="eyebrow">Overall ước lượng (${mode === "latest" ? "lần gần nhất" : "điểm cao nhất"})</span>
+                  <div class="row"><span class="cefr-badge">${ovLv}</span><span class="muted">· ${ovNext(ov)}</span></div>
+                  <p class="muted mt-1 mb-0" style="font-size:.9rem">${miss.length ? `Còn ${miss.length} kỹ năng chưa thi (${esc(miss.join(", "))}) — hoàn thành đủ 4 kỹ năng chính để ước lượng Overall sát hơn.` : "Đã có điểm cả 4 kỹ năng chính (Listening + Reading + Speaking + Writing)."}</p>
+                  <div class="breakdown">
+                    ${CORE_SKILLS.map((k) => {
+                      const pick = stats.bySkill[k][mode];
+                      const sc = pick ? pick.score : 0;
+                      return `<div class="bar-row"><span>${SKILLS[k].icon} ${esc(short(k))}</span><div class="progress"><i style="width:${sc * 2}%"></i></div><b>${pick ? `${sc}/50` : "—"}</b></div>`;
+                    }).join("")}
+                  </div>
                 </div>
               </div>
+              <div class="radar-wrap">
+                <div class="radar-title">Biểu đồ cân bằng 5 kỹ năng (/50)</div>
+                ${radarSVG(stats.bySkill, mode)}
+              </div>
             </div>
-            <div class="row mt-3">
+            <div class="row mt-3 progress-shortcuts">
               <a class="btn btn-outline btn-sm" href="calculator.html">🧮 Mở máy tính CEFR</a>
               <a class="btn btn-ghost btn-sm" href="#/gym/wrong">📒 Sổ câu sai (${wrongN})</a>
               <a class="btn btn-ghost btn-sm" href="flashcards.html">⚡ Flashcard (${fcN} từ đã thuộc)</a>
@@ -506,6 +572,7 @@
     const avg = bests.length ? Math.round(bests.reduce((x, y) => x + y, 0) / bests.length) : null;
     const next = rows.find((r) => r.state === "doing" && !r.locked) || rows.find((r) => r.state === "new" && !r.locked);
     let filter = "all";
+    let query = "";
     try { filter = localStorage.getItem(listFilterKey(skill)) || "all"; } catch (e) {}
     if (!LIST_FILTERS.some(([k]) => k === filter)) filter = "all";
 
@@ -528,12 +595,20 @@
       </a>`;
     };
 
+    const matchQ = (r, q) => !q || r.t.title.toLowerCase().includes(q) || r.t.id.toLowerCase().includes(q);
+    const renderCards = () => {
+      const q = query.trim().toLowerCase();
+      const shown = rows.filter((r) => (filter === "all" || r.state === filter) && matchQ(r, q));
+      return shown.length
+        ? `<div class="grid grid-3">${shown.map(card).join("")}</div>`
+        : `<div class="card empty"><div class="big">${q ? "🔍" : filter === "doing" ? "⏸" : filter === "done" ? "🏁" : "🎉"}</div><p>${q ? `Không tìm thấy đề nào khớp “${esc(query)}”.` : filter === "doing" ? "Không có đề nào đang làm dở." : filter === "done" ? "Bạn chưa hoàn thành đề nào — bắt đầu một đề nhé!" : "Bạn đã làm hết các đề!"}</p></div>`;
+    };
+
     const draw = () => {
-      const shown = rows.filter((r) => filter === "all" || r.state === filter);
       app.innerHTML = `
       <div class="page"><div class="container">
         <div class="crumbs"><a href="#/">← Kỹ năng</a> / ${esc(S.name)}</div>
-        <h1 class="page-title">${S.icon} Chọn đề ${esc(short(skill))}</h1>
+        <h1 class="page-title">${S.icon}  ${esc(short(skill))}</h1>
         <p class="page-sub">${S.desc}</p>
         ${needLogin() ? LOGIN_NOTE : ""}
         <div class="card list-summary">
@@ -544,9 +619,11 @@
           </div>
           ${next ? `<a class="btn btn-primary" href="#/${skill}/${next.t.id}">${next.state === "doing" ? "▶ Làm tiếp" : "▶ Làm đề tiếp theo"}: ${esc(next.t.title.split(" — ")[0])}</a>` : ""}
         </div>
-        <div class="tabs mt-3" role="tablist">${LIST_FILTERS.map(([k, label]) => `<button class="tab ${filter === k ? "active" : ""}" data-f="${k}" role="tab" aria-selected="${filter === k}">${label} <span class="tab-n">${count(k)}</span></button>`).join("")}</div>
-        ${shown.length ? `<div class="grid grid-3">${shown.map(card).join("")}</div>`
-          : `<div class="card empty"><div class="big">${filter === "doing" ? "⏸" : filter === "done" ? "🏁" : "🎉"}</div><p>${filter === "doing" ? "Không có đề nào đang làm dở." : filter === "done" ? "Bạn chưa hoàn thành đề nào — bắt đầu một đề nhé!" : "Bạn đã làm hết các đề!"}</p></div>`}
+        <div class="list-tools mt-3">
+          <div class="tabs mb-0" role="tablist">${LIST_FILTERS.map(([k, label]) => `<button class="tab ${filter === k ? "active" : ""}" data-f="${k}" role="tab" aria-selected="${filter === k}">${label} <span class="tab-n">${count(k)}</span></button>`).join("")}</div>
+          <input class="inp list-search" id="listSearch" type="search" value="${esc(query)}" placeholder="🔍 Tìm đề theo tên hoặc chủ đề…" aria-label="Tìm đề">
+        </div>
+        <div id="listGrid" class="mt-2">${renderCards()}</div>
       </div></div>`;
       app.querySelectorAll("[data-login]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); FA.cloud.signIn(a.dataset.login); }));
       app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => {
@@ -554,6 +631,8 @@
         try { localStorage.setItem(listFilterKey(skill), filter); } catch (e) {}
         draw();
       }));
+      const searchEl = app.querySelector("#listSearch"), gridEl = app.querySelector("#listGrid");
+      if (searchEl && gridEl) searchEl.oninput = () => { query = searchEl.value; gridEl.innerHTML = renderCards(); };
     };
     draw();
   }
@@ -563,10 +642,10 @@
      ====================================================== */
   const INTRO = {
     grammar: ["50 câu trắc nghiệm, mỗi lần một câu — giống format thi trên máy.", "Đồng hồ 25 phút. Hết giờ bài tự nộp.", "Bấm phím 1–4 hoặc A–D để chọn nhanh, ← → để chuyển câu.", "Nộp bài xong có điểm thang 0–50 và giải thích từng câu."],
-    reading: ["5 part: điền từ, 2 bài sắp xếp câu, ghép ý kiến, chọn tiêu đề.", "Đồng hồ 35 phút. Chuyển part bằng thanh số ở dưới.", "Part 2–3: dùng nút ▲ ▼ để đổi vị trí câu.", "Nộp bài xong có điểm thang 0–50 và đáp án từng ý."],
+    reading: ["4 part: điền từ, sắp xếp câu (Part 2 có 1–2 bài), ghép ý kiến, chọn tiêu đề.", "Đồng hồ 35 phút. Chuyển part bằng thanh số ở dưới.", "Part 2: dùng nút ▲ ▼ hoặc kéo thả để đổi vị trí câu.", "Nộp bài xong có điểm thang 0–50 và đáp án từng ý."],
     listening: ["17 câu hỏi (25 ý chấm điểm) chia 4 part như đề thật: Part 1 13 câu, Part 2–3 mỗi part 1 câu 4 ý, Part 4 2 câu × 2 ý.", "Mỗi đoạn nghe được phát tối đa 2 lần (giọng đọc máy của trình duyệt).", "Đồng hồ 40 phút. Nên dùng tai nghe và Chrome/Edge để giọng đọc rõ nhất.", "Nộp xong xem transcript với câu chốt đáp án được tô sáng."],
     writing: ["4 part: trả lời ngắn, điền form, chat 3 câu, viết 2 email.", "Đồng hồ 50 phút, đếm từ tự động cho từng câu.", "Nộp xong có điểm ước lượng tự động + bài mẫu đặt cạnh bài của bạn.", "Writing thật do giám khảo chấm; điểm ở đây là ước lượng tự động dựa trên độ dài, cấu trúc, từ nối — chỉ để tham khảo.", "Bài bị trừ điểm khi sai chính tả, sai ngữ pháp (kiểm tra bằng Harper — cần mạng, tải ~8 MB lần đầu, chạy trên máy bạn) hoặc trả lời lạc đề/thiếu ý so với câu hỏi (kiểm tra từ khóa offline, hoặc do AI chấm nếu đã cấu hình — khi đó bài viết được gửi tới máy chủ AI)."],
-    speaking: ["4 part, khoảng 12 phút. Máy đọc câu hỏi, sau đó đồng hồ đếm ngược thời gian nói.", "Trình duyệt sẽ xin quyền micro để thu âm. Bản ghi chỉ nằm trên máy bạn, không gửi đi đâu.", "Part 1: 30 giây/câu · Part 2–3: 45 giây/câu · Part 4: 1 phút chuẩn bị + 2 phút nói.", "Xong bài, nghe lại từng câu, so với bài mẫu rồi tự chấm từng part theo thang Aptis: mỗi part 0–5 điểm, tối đa 20 (web quy ra thang 50)."],
+    speaking: ["4 part, khoảng 12 phút. Máy đọc câu hỏi, sau đó đồng hồ đếm ngược thời gian nói.", "Trình duyệt sẽ xin quyền micro để thu âm. Khi bật AI, bản nhận dạng giọng nói được gửi đi để chấm.", "Part 1: 30 giây/câu · Part 2–3: 45 giây/câu · Part 4: 1 phút chuẩn bị + 2 phút nói.", "Xong bài, xem điểm AI và nghe lại câu trả lời. Câu bỏ trống nhận 0 điểm và được đánh dấu Chưa hoàn thành."],
   };
   /* ---------- lưu nháp bài làm dở (chỉ cục bộ trên máy, tối đa 24 giờ) ---------- */
   const DRAFT_TTL = 24 * 3600 * 1000;
@@ -602,6 +681,7 @@
         <div class="crumbs"><a href="#/${skill}">← Chọn đề</a> / ${esc(test.title)}</div>
         <h1 class="page-title">${esc(test.title)} — ${esc(S.name)}</h1>
         <div class="card intro-box mt-2"><ul>${INTRO[skill].map((x) => `<li>${x}</li>`).join("")}</ul></div>
+        ${skill === "speaking" ? `<div class="card mt-2" style="padding:14px 18px"><div class="row" style="gap:10px"><span>🎙️ <b>Kiểm tra thiết bị trước khi nói</b></span><div class="spacer"></div><button type="button" class="btn btn-outline btn-sm" id="testMicBtn">Thử micro</button></div><div class="muted mt-1" id="testMicSt" style="font-size:.86rem">${FA.speakAI && FA.speakAI.supported() ? "✓ Trình duyệt hỗ trợ nhận dạng giọng nói để AI chấm Speaking." : "ℹ️ Trình duyệt này không hỗ trợ nhận dạng giọng nói (nên dùng Chrome/Edge để AI chấm; vẫn có thể ghi âm & tự chấm)."}</div></div>` : ""}
         ${ttsWarn ? `<div class="explain">⚠️ Trình duyệt của bạn không hỗ trợ giọng đọc. Hãy dùng Chrome, Edge hoặc Safari bản mới.</div>` : ""}
         ${draft ? `<div class="explain">💾 Có bản nháp lưu lúc <b>${FA.fmtDate(draft.savedAt)}</b> (còn <b>${FA.fmtTime(draft.leftSec || 0)}</b>). Bạn có thể làm tiếp ngay.</div>` : ""}
         <div class="row mt-3">
@@ -619,6 +699,24 @@
       clearDraft(skill, test.id);
       RUNNERS[skill](test);
     };
+    const testMicBtn = app.querySelector("#testMicBtn");
+    if (testMicBtn) {
+      testMicBtn.onclick = async () => {
+        const stEl = app.querySelector("#testMicSt");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          stEl.textContent = "✗ Trình duyệt không hỗ trợ thu âm micro.";
+          return;
+        }
+        stEl.textContent = "⏳ Đang xin quyền micro…";
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          s.getTracks().forEach((t) => t.stop());
+          stEl.innerHTML = `<span class="txt-ok">✓ Micro hoạt động tốt! ${FA.speakAI && FA.speakAI.supported() ? "Sẵn sàng để AI chấm Speaking." : "Bạn có thể ghi âm và tự chấm."}</span>`;
+        } catch (e) {
+          stEl.textContent = "✗ Chưa cấp quyền micro — bấm biểu tượng 🔒 trên thanh địa chỉ trình duyệt để cho phép rồi thử lại.";
+        }
+      };
+    }
     app.querySelectorAll("[data-replay]").forEach((b) => (b.onclick = () => RUNNERS[skill](test, hist[+b.dataset.replay])));
   }
 
@@ -655,6 +753,11 @@
     if (FA.roadmap) FA.roadmap.celebrateStages();
   }
 
+  function saveExamAttempt(o, extra) {
+    o.attemptAt = FA.saveAttempt(o.skill, o.test.id, o.score, { cefr: o.cefr, ans: o.ans, ...extra });
+    (o.wrongItems || []).forEach((item) => FA.addWrong({ ...item, attemptAt: o.attemptAt }));
+  }
+
   function renderResult(o) {
     // o: {skill, test, score, cefr, note, breakdown:[{label,got,total}], review(el)}
     running = false;
@@ -667,17 +770,18 @@
       prevStats = skillPrev(o.skill); // chụp lại trước khi lưu để biết có kỷ lục / lên bậc không
       if (FA.roadmap) FA.roadmap.primeSeen();
       clearDraft(o.skill, o.test.id);
-      o.attemptAt = FA.saveAttempt(o.skill, o.test.id, o.score, { cefr: o.cefr, ans: o.ans });
+      saveExamAttempt(o);
     }
-    /* ăn mừng khi điểm đã "chốt": trắc nghiệm chốt ngay; Writing còn chờ Harper/AI trừ điểm, Speaking tự chấm chờ người dùng kéo thanh
+    /* ăn mừng khi điểm đã "chốt": trắc nghiệm chốt ngay; Writing chờ Harper/AI, Speaking tự chấm chờ người dùng lưu điểm
        → đợi 2,5 giây sau lần cập nhật điểm cuối cùng, và chỉ báo một lần cho mỗi lượt nộp */
     let celebT = null, celebrated = false;
+    const canCelebrate = () => !o.speakPending && !o.selfScore && !(o.skill === "speaking" && o.score === 0);
     const armCeleb = (ms) => {
-      if (!prevStats || celebrated) return;
+      if (!prevStats || celebrated || !canCelebrate()) return;
       clearTimeout(celebT);
       celebT = setTimeout(() => { celebrated = true; celebrateResult(o.skill, o.score, prevStats); }, ms);
     };
-    if (!o.selfScore) armCeleb(o.skill === "writing" ? 2500 : 900);
+    if (canCelebrate()) armCeleb(o.skill === "writing" ? 2500 : 900);
     const titleOf = (s) => (s >= 40 ? "Xuất sắc! 🎉" : s >= 26 ? "Làm tốt lắm! 💪" : "Cố lên, luyện thêm nhé! 🔥");
     const cefrHTML = (c) => (c ? `<span class="cefr-badge">${c}</span><span class="muted">bậc CEFR ước lượng</span>` : `<span class="muted">Grammar & Vocabulary không quy đổi CEFR riêng</span>`);
     const breakHTML = (bd) => (bd || []).map((b) => `
@@ -697,7 +801,8 @@
             </div>
           </div>
           <div class="row mt-3">
-            ${o.replay ? `<button class="btn btn-outline" id="backHist">← Về lịch sử</button>` : ""}
+            ${o.reviewQuestion ? '<a class="btn btn-outline" href="#/gym/wrong">← Về Sổ câu sai</a>'
+              : o.replay ? '<button class="btn btn-outline" id="backHist">← Về lịch sử</button>' : ""}
             <button class="btn btn-primary" id="retryBtn">Làm lại đề này</button>
             <a class="btn btn-outline" href="#/${o.skill}">Chọn đề khác</a>
             ${["grammar", "reading", "listening"].includes(o.skill) ? `<a class="btn btn-ghost" href="#/gym/wrong">Ôn Sổ câu sai</a>` : ""}
@@ -727,6 +832,15 @@
     const rv = app.querySelector("#review");
     watchReports(rv, o.skill, o.test);
     o.review(rv, update);
+    if (o.reviewQuestion) {
+      const target = Array.from(rv.querySelectorAll("[data-review-question]")).find((el) => el.dataset.reviewQuestion === o.reviewQuestion);
+      if (target) {
+        target.classList.add("review-target");
+        target.setAttribute("tabindex", "-1");
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      }
+    }
   }
 
   /* gắn nút "⚠️ Báo lỗi" vào từng thẻ câu hỏi ở phần xem lại (kể cả khi phần xem lại vẽ lại, vd. đổi tab lọc) */
@@ -795,21 +909,29 @@
       const q = Q[st.i];
       const done = st.ans.filter((x) => x != null).length;
       const flagged = st.flags.has(st.i);
+      if (sh.box) sh.box.className = "container wide-exam";
       sh.stage.innerHTML = `
         <div class="progress"><i style="width:${((st.i + 1) / Q.length) * 100}%"></i></div>
         <div class="progress-meta"><span>Câu ${st.i + 1}/${Q.length}</span><span>Đã trả lời ${done}${st.flags.size ? ` · 🚩 ${st.flags.size} câu đánh dấu` : ""}</span></div>
-        <div class="q-card">
-          <div class="row mb-1"><div class="q-part mb-0">${q.sec === "grammar" ? "Grammar" : "Vocabulary"}</div><div class="spacer"></div>
-            <button type="button" class="flag-btn ${flagged ? "on" : ""}" id="flagBtn" title="Phím tắt: F">${flagged ? "🚩 Đã đánh dấu" : "🏳️ Đánh dấu xem lại"}</button></div>
-          ${q.instr ? `<div class="q-instr">${esc(q.instr)}</div>` : ""}
-          <div class="q-text" ${q.sec === "vocab" && q.q.split(" ").length < 4 ? 'style="font-size:1.5rem"' : ""}>${esc(q.q).replace(/_{3,}/g, '<span style="letter-spacing:2px">______</span>')}</div>
-          ${q.o.map((o, k) => `<button class="opt ${st.ans[st.i] === k ? "selected" : ""}" data-k="${k}"><span class="key">${"ABCD"[k]}</span>${esc(o)}</button>`).join("")}
-        </div>
-        <div class="exam-nav">
-          <button class="btn btn-outline" id="prev" ${st.i === 0 ? "disabled" : ""}>← Trước</button>
-          ${st.i < Q.length - 1 ? `<button class="btn btn-primary" id="next">Tiếp →</button>` : `<button class="btn btn-primary" id="fin">Nộp bài</button>`}
-        </div>
-        <div class="qgrid">${Q.map((_, k) => `<button data-j="${k}" class="${k === st.i ? "current" : ""} ${st.ans[k] != null ? "done" : ""} ${st.flags.has(k) ? "flagged" : ""}">${k + 1}</button>`).join("")}</div>`;
+        <div class="grammar-layout">
+          <div>
+            <div class="q-card">
+              <div class="row mb-1"><div class="q-part mb-0">${q.sec === "grammar" ? "Grammar" : "Vocabulary"}</div><div class="spacer"></div>
+                <button type="button" class="flag-btn ${flagged ? "on" : ""}" id="flagBtn" title="Phím tắt: F">${flagged ? "🚩 Đã đánh dấu" : "🏳️ Đánh dấu xem lại"}</button></div>
+              ${q.instr ? `<div class="q-instr">${esc(q.instr)}</div>` : ""}
+              <div class="q-text" ${q.sec === "vocab" && q.q.split(" ").length < 4 ? 'style="font-size:1.5rem"' : ""}>${esc(q.q).replace(/_{3,}/g, '<span style="letter-spacing:2px">______</span>')}</div>
+              ${q.o.map((o, k) => `<button class="opt ${st.ans[st.i] === k ? "selected" : ""}" data-k="${k}"><span class="key">${"ABCD"[k]}</span>${esc(o)}</button>`).join("")}
+            </div>
+            <div class="exam-nav">
+              <button class="btn btn-outline" id="prev" ${st.i === 0 ? "disabled" : ""}>← Trước</button>
+              ${st.i < Q.length - 1 ? `<button class="btn btn-primary" id="next">Tiếp →</button>` : `<button class="btn btn-primary" id="fin">Nộp bài</button>`}
+            </div>
+          </div>
+          <aside class="qgrid-side card">
+            <div class="qgrid-head"><span>Bảng câu hỏi</span><span class="muted">${done}/${Q.length}</span></div>
+            <div class="qgrid">${Q.map((_, k) => `<button data-j="${k}" class="${k === st.i ? "current" : ""} ${st.ans[k] != null ? "done" : ""} ${st.flags.has(k) ? "flagged" : ""}">${k + 1}</button>`).join("")}</div>
+          </aside>
+        </div>`;
       sh.stage.querySelector("#flagBtn").onclick = toggleFlag;
       sh.stage.querySelectorAll(".opt").forEach((b) => (b.onclick = () => { st.ans[st.i] = +b.dataset.k; auto.flush(); render(); }));
       sh.stage.querySelectorAll(".qgrid button").forEach((b) => (b.onclick = () => { st.i = +b.dataset.j; auto.flush(); render(); }));
@@ -823,15 +945,17 @@
     function finish() {
       clearRun();
       let g = 0, v = 0;
+      const wrongItems = [];
       Q.forEach((q, k) => {
-        const ok = st.ans[k] === q.a;
+        const answer = st.ans[k];
+        const ok = answer === q.a;
         if (ok) q.sec === "grammar" ? g++ : v++;
-        else if (!replay) FA.addWrong({ id: `${test.id}-q${k}`, src: "Grammar · " + test.title, q: q.q, o: q.o, a: q.a, e: q.e, instr: q.instr });
+        else if (!replay && answer != null) wrongItems.push({ id: `${test.id}-q${k}`, src: "Grammar · " + test.title, q: q.q, o: q.o, a: q.a, e: q.e, instr: q.instr });
       });
       const nG = Q.filter((q) => q.sec === "grammar").length;
       const score = Math.round(((g + v) / Q.length) * 50);
       renderResult({
-        skill: "grammar", test, score, cefr: "", replay: !!replay, attemptAt: replay && replay.at,
+        skill: "grammar", test, score, cefr: "", replay: !!replay, attemptAt: replay && replay.at, reviewQuestion: replay && replay.reviewQuestion, wrongItems,
         note: `Bạn đúng <b>${g + v}/${Q.length}</b> câu (mỗi câu 1 điểm). Điểm Grammar & Vocabulary <b>không cộng vào tổng Overall</b> (chỉ tính 4 kỹ năng), nhưng được xét khi điểm một kỹ năng nằm sát ngưỡng giữa hai bậc CEFR.`,
         ans: st.ans.map((a, k) => optText(Q[k].o, a)),
         breakdown: [{ label: "Ngữ pháp", got: g, total: nG }, { label: "Từ vựng", got: v, total: Q.length - nG }],
@@ -842,7 +966,7 @@
               Q.map((q, k) => {
                 const ok = st.ans[k] === q.a;
                 if (filter === "wrong" && ok) return "";
-                return `<div class="q-card mb-2">
+                return `<div class="q-card mb-2" data-review-question="${test.id}-q${k}">
                   <div class="q-part">Câu ${k + 1} · ${q.sec === "grammar" ? "Grammar" : "Vocabulary"} ${ok ? "✅" : "❌"}</div>
                   ${q.instr ? `<div class="q-instr">${esc(q.instr)}</div>` : ""}
                   <div class="q-text">${esc(q.q)}</div>
@@ -871,13 +995,13 @@
     return esc(text).replace(/\{(\d+)\}/g, (_, k) => renderGap(+k, gaps[+k])).replace(/\n/g, "<br>");
   }
 
-  function readingPartHTML(p, ans, review) {
+  function readingPartHTML(p, ans, review, questionPrefix) {
     const L = "ABCDEFGH";
     if (p.type === "gap") {
       return `<div class="passage">${fillGaps(p.text, p.gaps, (k, g) => {
         if (review) {
           const ok = ans[k] === g.a;
-          return `<b style="color:${ok ? "var(--green)" : "var(--red)"}">[${k + 1}] ${esc(ans[k] != null ? g.o[ans[k]] : "—")}</b>${ok ? "" : ` <span class="fix">→ ${esc(g.o[g.a])}</span>`}`;
+          return `<b data-review-question="${questionPrefix}-g${k}" style="color:${ok ? "var(--green)" : "var(--red)"}">[${k + 1}] ${esc(ans[k] != null ? g.o[ans[k]] : "—")}</b>${ok ? "" : ` <span class="fix">→ ${esc(g.o[g.a])}</span>`}`;
         }
         return `<select class="sel inline" data-gap="${k}"><option value="">(${k + 1}) chọn…</option>${g.o.map((o, j) => `<option value="${j}" ${ans[k] === j ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
       })}</div>${review ? p.gaps.map((g, k) => `<div class="explain"><b>(${k + 1})</b> ${esc(g.e)}</div>`).join("") : ""}`;
@@ -949,19 +1073,25 @@
     function render() {
       const p = P[st.i];
       if (sh.box) sh.box.className = "container " + (p.type === "opinion" || p.type === "heading" ? "wide-exam" : "narrow");
+      const partLabel = (part, idx) => (part.title ? part.title.split("·")[0].trim() : `Part ${idx + 1}`);
       sh.stage.innerHTML = `
         <div class="progress"><i style="width:${((st.i + 1) / P.length) * 100}%"></i></div>
-        <div class="progress-meta"><span>Part ${st.i + 1}/${P.length}</span><span>${esc(p.title)}</span></div>
+        <div class="progress-meta"><span>${esc(partLabel(p, st.i))} (${st.i + 1}/${P.length})</span><span>${esc(p.title)}</span></div>
         <div class="q-card">
           <div class="q-part">${esc(p.title)}</div>
           <div class="q-instr">${esc(p.instr)}</div>
+          <div class="hl-bar">
+            <button type="button" class="btn btn-ghost btn-sm" id="hlBtn">🖍️ Tô vàng đoạn đã chọn</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="hlClear">Xóa tô vàng</button>
+            <span class="muted" style="font-size:.82rem">Bôi đen chữ trong bài đọc rồi bấm Tô vàng (nhấn vào chữ vàng để gỡ)</span>
+          </div>
           ${readingPartHTML(p, st.ans[st.i], false)}
         </div>
         <div class="exam-nav">
-          <button class="btn btn-outline" id="prev" ${st.i === 0 ? "disabled" : ""}>← Part trước</button>
-          ${st.i < P.length - 1 ? `<button class="btn btn-primary" id="next">Part tiếp →</button>` : `<button class="btn btn-primary" id="fin">Nộp bài</button>`}
+          <button class="btn btn-outline" id="prev" ${st.i === 0 ? "disabled" : ""}>← Phần trước</button>
+          ${st.i < P.length - 1 ? `<button class="btn btn-primary" id="next">Phần tiếp →</button>` : `<button class="btn btn-primary" id="fin">Nộp bài</button>`}
         </div>
-        <div class="qgrid">${P.map((_, k) => `<button data-j="${k}" class="${k === st.i ? "current" : ""}" style="width:auto;padding:0 12px">Part ${k + 1}</button>`).join("")}</div>`;
+        <div class="qgrid">${P.map((pt, k) => `<button data-j="${k}" class="${k === st.i ? "current" : ""}" style="width:auto;padding:0 12px">${esc(partLabel(pt, k))}</button>`).join("")}</div>`;
       const a = st.ans[st.i];
       sh.stage.querySelectorAll("select[data-gap]").forEach((s) => (s.onchange = () => { a[+s.dataset.gap] = s.value === "" ? null : +s.value; auto.flush(); }));
       sh.stage.querySelectorAll("select[data-op]").forEach((s) => (s.onchange = () => { a[+s.dataset.op] = s.value === "" ? null : +s.value; auto.flush(); }));
@@ -984,6 +1114,45 @@
         };
       });
       const go = (k) => { st.i = k; auto.flush(); render(); window.scrollTo(0, 0); };
+      const qCard = sh.stage.querySelector(".q-card");
+      const hlBtn = sh.stage.querySelector("#hlBtn"), hlClear = sh.stage.querySelector("#hlClear");
+      if (qCard && hlBtn) {
+        hlBtn.onclick = () => {
+          const sel = window.getSelection && window.getSelection();
+          if (!sel || sel.isCollapsed || !sel.rangeCount) return FA.toast("Hãy bôi đen đoạn chữ trong bài đọc trước.");
+          const range = sel.getRangeAt(0);
+          const anc = range.commonAncestorContainer;
+          const host = anc.nodeType === 1 ? anc : anc.parentElement;
+          if (!host || !qCard.contains(host) || host.closest("select,option,button,.hl-bar,.q-instr")) return FA.toast("Chỉ tô vàng được văn bản trong bài đọc.");
+          try {
+            const mark = document.createElement("mark");
+            mark.className = "rd-hl";
+            mark.title = "Bấm để gỡ tô vàng";
+            range.surroundContents(mark);
+            sel.removeAllRanges();
+          } catch (e) {
+            FA.toast("Hãy bôi đen trong cùng một đoạn văn (không cắt ngang ô chọn).");
+          }
+        };
+        qCard.addEventListener("click", (e) => {
+          const m = e.target.closest("mark.rd-hl");
+          if (!m) return;
+          const parent = m.parentNode;
+          while (m.firstChild) parent.insertBefore(m.firstChild, m);
+          parent.removeChild(m);
+          parent.normalize();
+        });
+      }
+      if (qCard && hlClear) {
+        hlClear.onclick = () => {
+          qCard.querySelectorAll("mark.rd-hl").forEach((m) => {
+            const parent = m.parentNode;
+            while (m.firstChild) parent.insertBefore(m.firstChild, m);
+            parent.removeChild(m);
+            parent.normalize();
+          });
+        };
+      }
       sh.stage.querySelectorAll(".qgrid button").forEach((b) => (b.onclick = () => go(+b.dataset.j)));
       const pv = sh.stage.querySelector("#prev"), nx = sh.stage.querySelector("#next"), fn = sh.stage.querySelector("#fin");
       if (pv) pv.onclick = () => go(st.i - 1);
@@ -995,19 +1164,23 @@
     function finish() {
       clearRun();
       let got = 0, total = 0;
+      const wrongItems = [];
       const breakdown = P.map((p, i) => {
         const c = readingCorrect(p, st.ans[i]), t = readingItems(p);
         got += c; total += t;
-        if (p.type === "gap" && !replay) p.gaps.forEach((g, k) => { if (st.ans[i][k] !== g.a) FA.addWrong(gapItem(test, i, p, k)); });
+        if (p.type === "gap" && !replay) p.gaps.forEach((g, k) => {
+          const answer = st.ans[i][k];
+          if (answer != null && answer !== g.a) wrongItems.push(gapItem(test, i, p, k));
+        });
         return { label: p.title.split("·")[0].trim(), got: c, total: t };
       });
       const score = Math.round((got / total) * 50);
       renderResult({
-        skill: "reading", test, score, cefr: FA.toCEFR("reading", (got / total) * 50), breakdown, replay: !!replay, attemptAt: replay && replay.at,
+        skill: "reading", test, score, cefr: FA.toCEFR("reading", (got / total) * 50), breakdown, replay: !!replay, attemptAt: replay && replay.at, reviewQuestion: replay && replay.reviewQuestion, wrongItems,
         ans: st.ans.map((a, i) => (P[i].type === "gap" ? a.map((x, k) => optText(P[i].gaps[k].o, x)) : a.slice())),
         note: `Bạn đúng <b>${got}/${total}</b> ý → quy ra thang 50 (đúng ÷ ${total} × 50). Bậc CEFR ước lượng theo ngưỡng quy đổi từ bảng tham khảo 25 câu (≈ B1 từ 52%, B2 từ 76%, C từ 92%), không phải kết quả chính thức.`,
         review(el) {
-          el.innerHTML = P.map((p, i) => `<div class="q-card mb-2"><div class="q-part">${esc(p.title)} · ${readingCorrect(p, st.ans[i])}/${readingItems(p)}</div>${readingPartHTML(p, st.ans[i], true)}</div>`).join("");
+          el.innerHTML = P.map((p, i) => `<div class="q-card mb-2"><div class="q-part">${esc(p.title)} · ${readingCorrect(p, st.ans[i])}/${readingItems(p)}</div>${readingPartHTML(p, st.ans[i], true, `${test.id}-p${i}`)}</div>`).join("");
         },
       });
     }
@@ -1043,9 +1216,7 @@
       <div class="wave ${active ? "on" : ""}" data-wave="${id}">${"<i></i>".repeat(12)}</div></div>`;
   }
 
-  function runListening(test, replay, draft) {
-    clearRun();
-    // tạo danh sách màn hình
+  function listeningScreens(test) {
     const screens = [];
     test.parts.forEach((p, pi) => {
       if (p.type === "mcq") p.items.forEach((it, k) => screens.push({ kind: "mcq", p, pi, it, k, label: `Câu ${k + 1}` }));
@@ -1053,6 +1224,12 @@
       if (p.type === "conv") screens.push({ kind: "conv", p, pi, label: "Câu 15" });
       if (p.type === "mono") p.talks.forEach((tk, k) => screens.push({ kind: "mono", p, pi, tk, k, label: `Câu ${16 + k}` }));
     });
+    return screens;
+  }
+
+  function runListening(test, replay, draft) {
+    clearRun();
+    const screens = listeningScreens(test);
     const st = { i: 0, plays: {}, ans: screens.map((s) => (s.kind === "mcq" ? null : s.kind === "speakers" ? Array(4).fill(null) : s.kind === "conv" ? Array(s.p.statements.length).fill(null) : Array(s.tk.questions.length).fill(null))), playing: false };
     const restoreAns = (sv) => screens.map((s, i) => {
       const v = sv[i];
@@ -1148,12 +1325,13 @@
       clearRun();
       const parts = {};
       let got = 0, total = 0;
+      const wrongItems = [];
       screens.forEach((s, i) => {
         const a = st.ans[i];
         let c = 0, t = 0;
         if (s.kind === "mcq") {
           t = 1; c = a === s.it.a ? 1 : 0;
-          if (!c && !replay) FA.addWrong({ id: `${test.id}-p${s.pi}-i${s.k}`, src: "Listening · " + test.title, q: s.it.q, o: s.it.o, a: s.it.a, e: s.it.e, script: s.it.script });
+          if (!replay && a != null && !c) wrongItems.push({ id: `${test.id}-p${s.pi}-i${s.k}`, src: "Listening · " + test.title, q: s.it.q, o: s.it.o, a: s.it.a, e: s.it.e, script: s.it.script });
         } else if (s.kind === "speakers") { t = 4; c = s.p.speakers.filter((sp, k) => a[k] === sp.a).length; }
         else if (s.kind === "conv") { t = s.p.statements.length; c = s.p.statements.filter((x, k) => a[k] === x.a).length; }
         else { t = s.tk.questions.length; c = s.tk.questions.filter((q, k) => a[k] === q.a).length; }
@@ -1163,7 +1341,7 @@
       });
       const score = Math.round((got / total) * 50);
       renderResult({
-        skill: "listening", test, score, cefr: FA.toCEFR("listening", (got / total) * 50), breakdown: Object.values(parts), replay: !!replay, attemptAt: replay && replay.at,
+        skill: "listening", test, score, cefr: FA.toCEFR("listening", (got / total) * 50), breakdown: Object.values(parts), replay: !!replay, attemptAt: replay && replay.at, reviewQuestion: replay && replay.reviewQuestion, wrongItems,
         ans: screens.map((s, i) => (s.kind === "mcq" ? optText(s.it.o, st.ans[i]) : s.kind === "mono" ? st.ans[i].map((x, k) => optText(s.tk.questions[k].o, x)) : st.ans[i].slice())),
         note: `Bạn đúng <b>${got}/${total}</b> ý (mỗi ý 1 điểm) → quy ra thang 50. Bậc CEFR ước lượng theo ngưỡng tham khảo: B1 từ 12 ý đúng, B2 từ 17, C từ 21 (trên 25 ý) — không phải kết quả chính thức.`,
         review(el) {
@@ -1186,7 +1364,7 @@
                 <div class="explain"><b>Giải thích:</b> ${esc(q.e)}</div></div>`).join("") +
                 `<div class="transcript">${transcriptHTML(s.tk.script, s.tk.questions.map((q) => q.e))}</div>`;
             }
-            return `<div class="q-card mb-2"><div class="q-part">${s.label} · ${esc(s.p.title)}</div>${inner}</div>`;
+            return `<div class="q-card mb-2"${s.kind === "mcq" ? ` data-review-question="${test.id}-p${s.pi}-i${s.k}"` : ""}><div class="q-part">${s.label} · ${esc(s.p.title)}</div>${inner}</div>`;
           }).join("");
         },
       });
@@ -1327,23 +1505,23 @@
         if (ok) el.classList.add("done");
       };
       const aiP = useAI ? FA.ai.grade(T, { p1: st.p1, p2: st.p2, p3: st.p3, p4a: st.p4a, p4b: st.p4b })
-        .then((r) => { if (FA.plan) FA.plan.reload(); markStep("stepAI", "✓ Đã xong bước chấm nội dung bằng AI", true); return r; })
+        .then((r) => { if (FA.plan) FA.plan.reload(); markStep("stepAI", "✓ 2. Đã xong bước chấm nội dung", true); return r; })
         .catch((e) => { aiErr = (e && e.message) || "lỗi"; if (FA.plan) FA.plan.refundAI(); markStep("stepAI", "⚠️ Chuyển sang chấm nội dung bằng từ khóa", true); return null; }) : null;
 
       // quét chính tả bằng Harper trước khi chấm (bộ kiểm tra đã được tải sẵn từ lúc bắt đầu làm bài)
       app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty">
         <div class="big">⏳</div>
-        <h3 class="mb-0">Đang chấm bài Writing…</h3>
+        <h3 class="mb-0">Hệ thống đang chấm bài, bạn vui lòng đợi xíu nhé!</h3>
         <div class="step-list">
-          <div class="step-row" id="stepSpell">⏳ 1. Kiểm tra chính tả & ngữ pháp (Harper)…</div>
-          ${useAI ? `<div class="step-row" id="stepAI">⏳ 2. AI (${esc(FA.ai.model("writing"))}) chấm mức bám sát câu hỏi (10–40 giây)…</div>` : `<div class="step-row done">✓ 2. Chấm nội dung bám sát câu hỏi (từ khóa)</div>`}
+          <div class="step-row" id="stepSpell">⏳ 1. Kiểm tra chính tả & ngữ pháp…</div>
+          ${useAI ? `<div class="step-row" id="stepAI">⏳ 2. Đánh giá nội dung & mức bám sát câu hỏi…</div>` : `<div class="step-row done">✓ 2. Chấm nội dung bám sát câu hỏi</div>`}
         </div>
       </div></div></div>`;
       let spellOk = false;
       if (FA.spell) {
         try {
           const res = await Promise.all(keys.map((k) => (J[k].opts.skip || !J[k].t.trim() ? [] : FA.spell.check(J[k].t, Object.assign({ timeoutMs: 60000 }, J[k].opts)))));
-          keys.forEach((k, i) => (J[k].issues = res[i]));
+          keys.forEach((k, i) => { J[k].allIssues = res[i]; J[k].issues = FA.spell.filterIgnored(res[i]); });
           spellOk = true;
           markStep("stepSpell", "✓ 1. Đã xong kiểm tra chính tả & ngữ pháp", true);
         } catch (e) { markStep("stepSpell", "⚠️ Không tải được Harper — bỏ qua trừ lỗi chính tả", true); }
@@ -1440,12 +1618,12 @@
           const mountAll = () => keys.forEach((k) => {
             if (!FA.spell) return;
             const o = Object.assign({}, J[k].opts);
-            if (spellOk) { o.issues = J[k].issues; o.onIgnore = refresh; }
+            if (spellOk) { o.issues = J[k].issues; o.allIssues = J[k].allIssues; o.onIgnore = refresh; }
             FA.spell.mount(boxes[k], J[k].t, o);
           });
-          // người dùng bấm "bỏ qua" một từ → bỏ lỗi đó ở mọi ô, tính lại điểm
+          // người dùng bấm "bỏ qua" hoặc "hoàn tác" → lọc lại từ danh sách gốc và tính lại điểm
           function refresh() {
-            keys.forEach((k) => (J[k].issues = FA.spell.filterIgnored(J[k].issues)));
+            keys.forEach((k) => (J[k].issues = FA.spell.filterIgnored(J[k].allIssues || J[k].issues)));
             update(calc());
             mountAll();
           }
@@ -1468,18 +1646,21 @@
     steps.push({ part: 4, label: "Part 4", qs: test.p4.questions, s: test.p4.s, prep: 60, time: test.p4.time || 120, photo: test.p4.photo });
 
     const st = { i: 0, recs: [], stream: null, phase: "idle" };
-    const sh = examShell(`${test.title} — Speaking`, 0);
-    sh.submit.textContent = "Kết thúc";
-    sh.submit.onclick = async () => { if (await FA.confirm("Kết thúc bài Speaking và xem kết quả?", { title: "Kết thúc Speaking", okText: "Xem kết quả" })) finish(); };
+    const sh = replay ? {} : examShell(`${test.title} — Speaking`, 0);
+    if (!replay) {
+      sh.submit.textContent = "Kết thúc";
+      sh.submit.onclick = async () => { if (await FA.confirm("Kết thúc bài Speaking và xem kết quả?", { title: "Kết thúc Speaking", okText: "Xem kết quả" })) finish(); };
+    }
 
     const photoHTML = (p) => p.img
       ? `<figure class="photo photo-img"><img src="${esc(p.img)}" alt="${esc(p.cap)}" loading="lazy"></figure>`
       : `<div class="photo"><div><div class="emo">${p.emo}</div><button type="button" class="btn btn-ghost btn-sm cap-btn">👁 Gợi ý ngữ cảnh</button><div class="cap hidden">${esc(p.cap)}</div></div></div>`;
     let stopTick = null, recorder = null, chunks = [], meterRaf = 0, meterCtx = null;
     function stopMeter() {
-      cancelAnimationFrame(meterRaf); meterRaf = 0;
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(meterRaf);
+      meterRaf = 0;
       if (meterCtx) { try { meterCtx.close(); } catch (e) {} meterCtx = null; }
-      const m = sh.stage && sh.stage.querySelector("#micMeter");
+      const m = sh.stage && sh.stage.querySelector && sh.stage.querySelector("#micMeter");
       if (m) m.classList.add("hidden");
     }
     function startMeter() {
@@ -1540,12 +1721,12 @@
     function stopRec() { stopMeter(); if (recorder && recorder.state !== "inactive") recorder.stop(); recorder = null; }
     cleanup.push(stopRec);
 
-    /* Nhận dạng giọng nói (Web Speech API, Chrome/Edge) chạy song song với ghi âm → st.trans[bước]; cuối bài gửi chữ cho AI chấm (grading/speaking-grader.js).
-       Không có AI / trình duyệt không hỗ trợ thì bỏ qua, bài vẫn tự chấm như cũ. */
+    /* Nhận dạng giọng nói chạy song song với ghi âm; cuối bài gửi bản chữ cho AI chấm. */
     const SRc = FA.speakAI && FA.speakAI.SR && FA.speakAI.SR();
     const sttOn = () => !!(SRc && FA.speakAI.enabled());
     st.trans = [];
-    let recog = null, recogOn = false;
+    const speech = [], silence = [], recognitionFailed = [], attempted = [];
+    let recog = null, recogOn = false, finishing = false;
     function startSTT(idx) {
       if (!sttOn()) return;
       let finals = "";
@@ -1554,6 +1735,7 @@
       const mk = () => {
         const r = new SRc();
         r.lang = "en-US"; r.continuous = true; r.interimResults = true;
+        r.onspeechstart = () => { speech[idx] = true; };
         r.onresult = (e) => {
           let interim = "";
           for (let k = e.resultIndex; k < e.results.length; k++) {
@@ -1564,7 +1746,11 @@
         };
         r.onerror = (e) => {
           if (e.error && e.error !== "aborted") st.sttErr = e.error; // ghi lại mã lỗi để báo người dùng (no-speech = im lặng quá lâu)
-          if (["not-allowed", "service-not-allowed", "audio-capture", "network", "language-not-supported"].includes(e.error)) recogOn = false;
+          if (e.error === "no-speech") silence[idx] = true;
+          if (["not-allowed", "service-not-allowed", "audio-capture", "network", "language-not-supported"].includes(e.error)) {
+            recognitionFailed[idx] = true;
+            recogOn = false;
+          }
         };
         r.onend = () => { if (recogOn && recog === r) { try { mk(); } catch (e) { recogOn = false; } } }; // Chrome tự ngắt khi im lặng → bật lại cho tới khi hết câu
         recog = r;
@@ -1578,7 +1764,7 @@
             // Trình duyệt không nhận track trực tiếp: dùng mic mặc định như trước.
           }
         }
-        try { r.start(); } catch (e) { recogOn = false; }
+        try { r.start(); } catch (e) { recognitionFailed[idx] = true; recogOn = false; }
       };
       mk();
     }
@@ -1586,14 +1772,19 @@
     cleanup.push(stopSTT);
     if (replay) return finish(); // xem lại: bản ghi âm không được lưu, chỉ còn điểm, bản nhận dạng + nhận xét AI đã lưu và bài mẫu
 
-    function countdown(sec, label, onEnd) {
-      const el = sh.stage.querySelector("#bigTimer"), lb = sh.stage.querySelector("#stageLabel");
+    function countdown(sec, label, onEnd, phase) {
+      const el = sh.stage.querySelector("#bigTimer"), lb = sh.stage.querySelector("#stageLabel"), ring = sh.stage.querySelector("#speakRing");
       lb.innerHTML = label;
+      if (ring) ring.dataset.phase = phase || "speak";
       const end = Date.now() + sec * 1000;
       let id;
       const tick = () => {
-        const left = (end - Date.now()) / 1000;
+        const left = Math.max(0, (end - Date.now()) / 1000);
         el.textContent = FA.fmtTime(left);
+        if (ring) {
+          ring.style.setProperty("--p", Math.round((left / sec) * 100));
+          ring.classList.toggle("warn", left > 0 && left <= 5);
+        }
         if (left <= 0) { clearInterval(id); onEnd(); }
       };
       id = setInterval(tick, 250);
@@ -1614,7 +1805,8 @@
           ${s.photos ? `<div class="photos-2">${s.photos.map(photoHTML).join("")}</div>` : ""}
           ${qHTML}
           <div class="speak-stage">
-            <div><div class="stage-label" id="stageLabel">Sẵn sàng</div><div class="big-timer" id="bigTimer">${FA.fmtTime(s.time)}</div><div class="mic-meter hidden mt-1" id="micMeter" title="Mức âm lượng micro"><i id="micFill"></i></div></div>
+            <div class="speak-ring" id="speakRing" style="--p:100" data-phase="idle"><div class="big-timer" id="bigTimer">${FA.fmtTime(s.time)}</div></div>
+            <div><div class="stage-label" id="stageLabel">Sẵn sàng</div><div class="mic-meter hidden mt-1" id="micMeter" title="Mức âm lượng micro"><i id="micFill"></i></div></div>
             <div class="spacer"></div>
             <button class="btn btn-primary" id="goBtn">▶ Bắt đầu câu này</button>
             <button class="btn btn-outline hidden" id="doneBtn">Xong, câu tiếp →</button>
@@ -1636,18 +1828,19 @@
       if (!running) return;
       const done = sh.stage.querySelector("#doneBtn");
       const speak = () => {
+        attempted[st.i] = true;
         done.textContent = "Xong, câu tiếp →";
         done.onclick = next;
         done.classList.remove("hidden");
         startRec();
         startSTT(st.i);
-        countdown(s.time, `${st.stream ? '<span class="rec-dot"></span>Đang ghi âm' : "Đang nói"}`, next);
+        countdown(s.time, `${st.stream ? '<span class="rec-dot"></span>Đang ghi âm' : "Đang nói"}`, next, "speak");
       };
       if (s.prep) {
         done.textContent = "Nói ngay →";
         done.onclick = () => { stopTick(); speak(); };
         done.classList.remove("hidden");
-        countdown(s.prep, "⏳ Thời gian chuẩn bị", () => { stopTick(); speak(); });
+        countdown(s.prep, "⏳ Thời gian chuẩn bị", () => { stopTick(); speak(); }, "prep");
       } else speak();
     }
     function next() {
@@ -1661,15 +1854,19 @@
     render();
 
     async function finish() {
+      if (finishing) return;
+      finishing = true;
       const hash0 = location.hash;
       const sttUsed = !replay && sttOn();
       stopRec();
       stopSTT();
-      // chờ MediaRecorder.onstop hoàn tất (tối đa 1,5 giây); nếu có nhận dạng giọng nói thì chờ đủ 1,5 giây để kết quả cuối của câu cuối kịp về
-      await Promise.all([
-        Promise.race([Promise.all(recDone), new Promise((r) => setTimeout(r, 1500))]),
-        new Promise((r) => setTimeout(r, sttUsed ? 1500 : 0)),
-      ]);
+      if (!replay) {
+        // chờ MediaRecorder.onstop hoàn tất (tối đa 1,5 giây); nếu có nhận dạng giọng nói thì chờ đủ 1,5 giây để kết quả cuối của câu cuối kịp về
+        await Promise.all([
+          Promise.race([Promise.all(recDone), new Promise((r) => setTimeout(r, 1500))]),
+          new Promise((r) => setTimeout(r, sttUsed ? 1500 : 0)),
+        ]);
+      }
       if (location.hash !== hash0) return; // người dùng đã rời trang
       {
         const recs = st.recs.slice();
@@ -1686,11 +1883,11 @@
             ? "AI chưa chấm vì Brave không hỗ trợ nhận dạng giọng nói — hãy làm bài bằng Chrome hoặc Edge để AI chấm Speaking."
             : "AI chưa chấm vì trình duyệt này không hỗ trợ nhận dạng giọng nói — hãy làm bài bằng Chrome hoặc Edge để AI chấm Speaking.";
         if (sttUsed) {
-          if (!trans.some((t) => FA.speakAI.words(t) >= 3)) {
-            aiNote = st.sttErr === "not-allowed" || st.sttErr === "service-not-allowed" ? "Trình duyệt không cho dùng nhận dạng giọng nói (hãy cho phép micro) nên AI chưa chấm được." : st.sttErr === "network" ? "Nhận dạng giọng nói bị lỗi kết nối nên AI chưa chấm được (kiểm tra mạng; trình duyệt như Brave, Opera, Cốc Cốc thường không hỗ trợ dịch vụ này — hãy dùng Chrome hoặc Edge)." : st.sttErr === "service-not-allowed" || st.sttErr === "language-not-supported" ? `Trình duyệt chặn dịch vụ nhận dạng giọng nói (mã lỗi: ${st.sttErr}) nên AI chưa chấm được — với Edge, bật Windows Settings → Privacy & security → Speech → Online speech recognition, hoặc dùng Chrome.`
+          if (!trans.some((t) => FA.speakAI.words(t) > 0)) {
+            aiNote = st.sttErr === "not-allowed" ? "Trình duyệt không cho dùng nhận dạng giọng nói (hãy cho phép micro) nên AI chưa chấm được." : st.sttErr === "network" ? "Nhận dạng giọng nói bị lỗi kết nối nên AI chưa chấm được (kiểm tra mạng; trình duyệt như Brave, Opera, Cốc Cốc thường không hỗ trợ dịch vụ này — hãy dùng Chrome hoặc Edge)." : st.sttErr === "service-not-allowed" || st.sttErr === "language-not-supported" ? `Trình duyệt chặn dịch vụ nhận dạng giọng nói (mã lỗi: ${st.sttErr}) nên AI chưa chấm được — với Edge, bật Windows Settings → Privacy & security → Speech → Online speech recognition, hoặc dùng Chrome.`
               : "Không nhận dạng được lời nói nào nên AI chưa chấm được" + (st.sttErr ? ` (mã lỗi: ${st.sttErr})` : " — hãy nói rõ, to và gần micro hơn") + ".";
           } else {
-            app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty"><div class="big">⏳</div><p>Đang chấm Speaking…<br>AI (${esc(FA.ai.model("speaking"))}) đang đọc bản nhận dạng giọng nói của bạn — có thể mất 30–90 giây.</p></div></div></div>`;
+            app.innerHTML = `<div class="page"><div class="container narrow"><div class="card empty"><div class="big">⏳</div><h3 class="mb-1">Hệ thống đang chấm bài, bạn vui lòng đợi xíu nhé!</h3><p class="muted mb-0">Bạn đã làm rất tốt — điểm của bạn sẽ có ngay sau đây.</p></div></div></div>`;
             let ok = true;
             if (FA.plan) {
               const q = await FA.plan.useAI();
@@ -1701,62 +1898,101 @@
               try {
                 ai = await FA.speakAI.grade(steps, trans);
                 ai.model = FA.ai.model("speaking");
-                if (ai.rates.some((x) => x == null)) aiNote += " Một số part AI chưa chấm được (lỗi/quá tải) nên giữ điểm mặc định — bạn tự chấm bù.";
               } catch (e) {
-                aiNote = `AI chấm lỗi (${(e && e.message) || "không rõ"}) nên dùng điểm tự chấm.`;
+                aiNote = `AI chưa chấm được bài (${(e && e.message) || "không rõ"}).`;
                 if (FA.plan) FA.plan.refundAI();
               }
             }
             if (location.hash !== hash0) return;
           }
         }
-        /* Thang chấm Speaking: 4 part, mỗi part 0–5 → tối đa 20, quy ra thang 50 (FA.speakingTo50) */
-        const PARTS = [["Part 1", "3 câu về bản thân"], ["Part 2", "mô tả 1 tranh + 2 câu hỏi"], ["Part 3", "so sánh 2 tranh + 2 câu hỏi"], ["Part 4", "3 câu về chủ đề trừu tượng (nói 2 phút)"]];
-        // lượt chấm cũ dùng 5 tiêu chí (1–5) → quy về trung bình cho cả 4 part; thiếu dữ liệu → 3/part
-        const normRates = (a) => {
-          const nums = (Array.isArray(a) ? a : []).filter((x) => typeof x === "number" && isFinite(x));
-          const cl = (x) => Math.max(0, Math.min(5, Math.round(x)));
-          if (nums.length === PARTS.length) return nums.map(cl);
-          if (nums.length) { const m = cl(nums.reduce((p, c) => p + c, 0) / nums.length); return PARTS.map(() => m); }
-          return PARTS.map(() => 3);
+        const legacy = replay && !Array.isArray(sv.responses);
+        const selfMode = replay ? !!sv.selfMode : !sttUsed;
+        const responses = replay
+          ? (legacy ? trans.map((t) => t.trim() ? true : null) : sv.responses)
+          : sttUsed
+            ? steps.map((_, i) => !!(trans[i].trim() || speech[i] || (recs[i] && (!silence[i] || recognitionFailed[i]))))
+            : steps.map((_, i) => !!(recs[i] || (!st.stream && attempted[i])));
+        const gradedItems = ai?.items || {};
+        // Bản cũ tạo sẵn điểm 0 cho bản chép lời dưới ba từ, kể cả khi AI không chấm câu đó.
+        const items = legacy ? Object.fromEntries(Object.entries(gradedItems).filter(([i]) => FA.speakAI.words(trans[i]) >= 3)) : gradedItems;
+        const result = FA.speakAI.summarize(steps, responses, items);
+        const canRate = result.rates.map((_, k) => steps.some((step, i) => step.part === k + 1 && result.questions[i].status !== "blank"));
+        const manualRating = (rate, k) => canRate[k] ? Math.max(0, Math.min(5, Math.round(rate))) : 0;
+        const manual = Array.isArray(sv.manualRates) && sv.manualRates.length === 4
+          && sv.manualRates.every((n) => Number.isFinite(n) && n >= 0 && n <= 5);
+        const rates = manual ? sv.manualRates.map(manualRating) : legacy && sv.rates?.length === 4 ? sv.rates : result.rates;
+        const score = legacy && !manual ? replay.score : FA.speakingTo50(rates.reduce((sum, rate) => sum + rate, 0));
+        const ans = legacy ? { ...sv, rates } : { rates, responses };
+        if (selfMode) ans.selfMode = true;
+        if (manual) ans.manualRates = sv.manualRates.slice();
+        if (trans.some(Boolean)) ans.trans = trans;
+        if (ai) ans.ai = ai;
+        const PARTS = [
+          ["Part 1", "3 câu về bản thân"],
+          ["Part 2", "mô tả 1 tranh + 2 câu hỏi"],
+          ["Part 3", "so sánh 2 tranh + 2 câu hỏi"],
+          ["Part 4", "3 câu về chủ đề trừu tượng (nói 2 phút)"],
+        ];
+        const breakdown = (values) => values.map((rate, k) => ({ label: PARTS[k][0], got: Math.round(rate * 10) / 10, total: 5 }));
+        const hasRatedContent = canRate.some(Boolean);
+        const selfScore = selfMode && !manual && !legacy && hasRatedContent;
+        const speakPending = !selfMode && !manual && !legacy && result.pending;
+        const manualNote = "Điểm tổng Speaking dùng điểm bạn tự chấm (0–5 điểm/part, quy ra thang 50)." + (ai ? " Điểm AI và nhận xét từng câu hiển thị bên dưới." : "");
+        const autoNote = selfMode
+          ? (hasRatedContent
+            ? "Chế độ tự chấm (không dùng AI): nghe lại bản ghi, so với bài mẫu rồi chọn điểm 0–5 cho từng part bên dưới và bấm <b>Lưu điểm tự chấm</b>."
+            : "Bạn chưa trả lời câu nào trong bài Speaking này (0/50).")
+          : "AI chấm từng câu từ bản nhận dạng giọng nói. Câu bỏ trống tính 0 điểm."
+            + (result.pending ? " Điểm tổng đang tạm tính từ các câu đã chấm được — bạn có thể tự chấm bù ở bên dưới." : "");
+        const questionResult = (q) => {
+          if (q.status === "blank") return '<b>0/5</b> · <span class="pill gray">Chưa hoàn thành</span>';
+          if (q.status === "graded") return `<b>AI chấm: ${q.score}/5</b>${q.comment ? ` — ${esc(q.comment)}` : ""}`;
+          if (q.status === "ungraded") return selfMode ? '<span class="muted">Nghe lại bản ghi, so với bài mẫu rồi tự chấm theo part ở trên.</span>' : '<span class="pill gray">AI chưa chấm được</span>';
+          return '<span class="muted">Lượt cũ chưa lưu kết quả AI cho câu này.</span>';
         };
-        const rates = normRates((replay && replay.ans && replay.ans.rates) || FA.store.get("speakRate:" + test.id, null));
-        if (!replay && ai) ai.rates.forEach((x, k) => { if (x != null) rates[k] = x; }); // điểm AI điền sẵn vào thanh chấm, part nào AI không chấm được giữ mặc định
-        const mkAns = () => { const a = { rates: rates.slice() }; if (trans.some(Boolean)) a.trans = trans; if (ai) a.ai = ai; return a; }; // lưu kèm bản nhận dạng + kết quả AI để xem lại không cần gọi AI
-        const raw = () => rates.reduce((a, b) => a + b, 0);
-        const calc = () => FA.speakingTo50(raw());
-        const breakdown = () => PARTS.map((p, k) => ({ label: p[0], got: rates[k], total: 5 }));
         renderResult({
-          skill: "speaking", test, score: calc(), cefr: FA.toCEFR("speaking", calc()), replay: !!replay, attemptAt: replay && replay.at, ans: mkAns(), selfScore: !ai,
-          note: (ai
-            ? `Điểm Speaking do AI (${esc(ai.model || "")}) chấm sẵn từ bản nhận dạng giọng nói của bạn: 4 part, mỗi part 0–5 điểm (tối đa 20), quy ra thang 50 (×2,5). AI không nghe được âm thanh nên <b>không chấm phát âm</b>, và nhận dạng giọng nói có thể nghe sai chữ — hãy nghe lại bản ghi và kéo thanh bên dưới để chỉnh nếu thấy chưa đúng.`
-            : "Điểm Speaking là điểm TỰ CHẤM theo thang Aptis: 4 part, mỗi part 0–5 điểm (tối đa 20), web quy ra thang 50 (×2,5). Nghe lại bản ghi, so với bài mẫu rồi kéo thanh đánh giá bên dưới — điểm sẽ cập nhật.") + (aiNote ? `<br>${esc(aiNote)}` : ""),
-          breakdown: breakdown(),
+          skill: "speaking", test, score, cefr: FA.toCEFR("speaking", score), replay: !!replay, attemptAt: replay && replay.at, ans, selfScore, speakPending,
+          note: (manual ? manualNote : legacy ? "Điểm của lượt làm trước được giữ theo lịch sử." : autoNote) + (aiNote ? `<br>${esc(aiNote)}` : ""),
+          breakdown: breakdown(rates),
           review(el, update) {
-            el.innerHTML = `<div class="q-card mb-2"><div class="q-part">${ai ? "Điểm từng part (AI chấm sẵn — bạn có thể chỉnh, 0–5 điểm)" : "Tự chấm từng part (0–5 điểm)"}</div>
-              <div class="muted mb-2" style="font-size:.88rem">Tiêu chí: khả năng diễn đạt (trôi chảy, từ vựng, ngữ pháp, phát âm) và độ chính xác, đúng trọng tâm của câu trả lời.<br><b>0</b> không trả lời/không hiểu được · <b>1–2</b> rất hạn chế · <b>3</b> trả lời được nhưng còn nhiều lỗi · <b>4</b> khá tốt · <b>5</b> tốt, tự nhiên.</div>
-              ${PARTS.map((p, k) => `<div class="calc-row"><span><b>${p[0]}</b> · ${p[1]}</span><input type="range" min="0" max="5" value="${rates[k]}" data-r="${k}"><b class="lv" data-rv="${k}">${rates[k]}</b><span></span></div>`).join("")}
-              <div class="row mt-2"><b>${ai ? "Điểm" : "Điểm tự chấm"}: <span id="selfRaw">${raw()}</span>/${FA.SPEAKING_MAX_RAW} → <span id="selfScore">${calc()}</span>/50</b> · <span id="selfCefr" class="pill">${FA.toCEFR("speaking", calc())}</span><div class="spacer"></div><button class="btn btn-primary btn-sm" id="saveRate">Lưu điểm</button></div></div>` +
-              steps.map((s, i) => `<div class="q-card mb-2"><div class="q-part">${s.label}</div>
+            const showSelfRate = selfMode || result.pending || manual;
+            const draft = rates.map(manualRating);
+            const manualScore = () => FA.speakingTo50(draft.reduce((sum, rate) => sum + rate, 0));
+            const selfRateHTML = showSelfRate ? `<details class="q-card mb-2" ${!manual && hasRatedContent && (selfMode || result.pending) ? "open" : ""}>
+              <summary><b>Tự chấm Speaking</b></summary>
+              <p class="muted mt-1">Nghe lại bản ghi, rồi chọn điểm nguyên từ 0 đến 5 cho từng part (<b>0</b> không trả lời/không hiểu được · <b>1–2</b> rất hạn chế · <b>3</b> truyền đạt được ý chính · <b>4</b> khá tốt · <b>5</b> đầy đủ, rõ ràng). Part bỏ trống hoàn toàn giữ 0 điểm.</p>
+              ${PARTS.map((p, k) => `<label class="calc-row"><span><b>${p[0]}</b> · ${p[1]}</span><input type="range" min="0" max="5" step="1" value="${draft[k]}" data-self-rate="${k}" ${canRate[k] ? "" : "disabled"}><output class="lv" data-self-value="${k}">${draft[k]}/5</output><span></span></label>`).join("")}
+              <div class="row mt-2"><b>Điểm tự chấm: <span data-self-total>${manualScore()}</span>/50</b> · <span class="pill" id="selfCefr" data-self-cefr>${FA.toCEFR("speaking", manualScore())}</span><span class="spacer"></span><button class="btn btn-primary btn-sm" type="button" data-save-self ${hasRatedContent ? "" : "disabled"}>Lưu điểm tự chấm</button></div>
+            </details>` : "";
+            el.innerHTML = selfRateHTML + steps.map((s, i) => `<div class="q-card mb-2"><div class="q-part">${s.label}</div>
                 ${[].concat(s.photo || [], s.photos || []).some((ph) => ph.img) ? `<div class="photo-thumbs">${[].concat(s.photo || [], s.photos || []).filter((ph) => ph.img).map((ph) => `<img src="${esc(ph.img)}" alt="${esc(ph.cap)}" loading="lazy">`).join("")}</div>` : ""}
                 ${s.qs ? `<ol style="padding-left:20px">${s.qs.map((q) => `<li><b>${esc(q)}</b></li>`).join("")}</ol>` : `<div class="q-text">${esc(s.q)}</div>`}
                 ${recs[i] ? `<div class="sample-label" style="color:var(--orange-700)">Bản ghi của bạn</div><audio controls src="${recs[i]}" style="width:100%;margin:6px 0"></audio>` : `<div class="muted" style="font-size:.9rem">${replay ? "Bản ghi âm không được lưu lại sau khi rời trang." : "Không có bản ghi cho câu này."}</div>`}
                 ${trans[i] ? `<div class="sample-label" style="margin-top:6px">Máy nghe được bạn nói (nhận dạng giọng nói)</div><div class="muted" style="font-size:.92rem;margin-bottom:6px">${esc(trans[i])}</div>` : ""}
-                ${ai && ai.items && ai.items[i] ? `<div style="font-size:.92rem;margin-bottom:6px"><b>AI chấm: ${ai.items[i].score}/5</b>${ai.items[i].comment ? ` — ${esc(ai.items[i].comment)}` : ""}</div>` : ""}
+                <div class="mb-1">${questionResult(result.questions[i])}</div>
                 <div class="sample"><div class="row"><span class="sample-label">Bài mẫu tham khảo</span><div class="spacer"></div><button class="btn btn-ghost btn-sm" data-say="${i}">🔊 Nghe mẫu</button></div>${esc(s.s)}</div></div>`).join("");
-            el.querySelectorAll("[data-r]").forEach((r) => (r.oninput = () => {
-              rates[+r.dataset.r] = +r.value;
-              el.querySelector(`[data-rv="${r.dataset.r}"]`).textContent = r.value;
-              el.querySelector("#selfRaw").textContent = raw();
-              el.querySelector("#selfScore").textContent = calc();
-              el.querySelector("#selfCefr").textContent = FA.toCEFR("speaking", calc());
-            }));
-            el.querySelector("#saveRate").onclick = () => {
-              FA.store.set("speakRate:" + test.id, rates);
-              update({ score: calc(), cefr: FA.toCEFR("speaking", calc()), breakdown: breakdown(), ans: mkAns() }); // cập nhật đúng lượt làm bài này + vòng điểm phía trên (giữ nguyên bản nhận dạng + kết quả AI)
-              FA.toast(`Đã lưu điểm ${ai ? "" : "tự chấm"}: ${raw()}/${FA.SPEAKING_MAX_RAW} → ${calc()}/50`);
-            };
             el.querySelectorAll("[data-say]").forEach((b) => (b.onclick = () => FA.speak(steps[+b.dataset.say].s, { gender: "m" })));
+            if (showSelfRate) {
+              const total = el.querySelector("[data-self-total]"), cefrEl = el.querySelector("[data-self-cefr]");
+              el.querySelectorAll("[data-self-rate]").forEach((input) => {
+                const k = Number(input.dataset.selfRate);
+                input.oninput = () => {
+                  draft[k] = manualRating(Number(input.value), k);
+                  el.querySelector(`[data-self-value="${k}"]`).textContent = `${draft[k]}/5`;
+                  const s = manualScore();
+                  total.textContent = s;
+                  if (cefrEl) cefrEl.textContent = FA.toCEFR("speaking", s);
+                };
+              });
+              const saveBtn = el.querySelector("[data-save-self]");
+              if (saveBtn) saveBtn.onclick = () => {
+                const score = manualScore(), manualRates = draft.slice();
+                FA.store.set("speakRate:" + test.id, manualRates);
+                update({ score, cefr: FA.toCEFR("speaking", score), ans: { ...ans, manualRates }, breakdown: breakdown(manualRates), note: manualNote, selfScore: false, speakPending: false });
+                FA.toast("Đã lưu điểm tự chấm Speaking.");
+              };
+            }
           },
         });
       }
@@ -1813,21 +2049,79 @@
   let gymKind = ""; // bộ lọc nguồn đang chọn ở Sổ câu sai
   const wrongKind = (w) => { const s = String(w.src || "").split("·")[0].trim(); return s || "Khác"; };
 
-  function viewGym(wrongMode) {
+  function wrongAttempt(item, requestedAt) {
+    const match = /^(g\d+)-q(\d+)$|^([rl]\d+)-p(\d+)-([gi])(\d+)$/.exec(item.id);
+    if (!match) return null;
+    const [, grammarId, grammarIndex, testId, partIndex, type, itemIndex] = match;
+    const skill = grammarId ? "grammar" : testId.startsWith("r") && type === "g" ? "reading"
+      : testId.startsWith("l") && type === "i" ? "listening" : "";
+    const test = SKILLS[skill]?.data.find((t) => t.id === (grammarId || testId));
+    if (!test) return null;
+
+    const pi = Number(partIndex), k = Number(grammarId ? grammarIndex : itemIndex);
+    const part = test.parts?.[pi];
+    const question = skill === "grammar" ? test.questions[k] : skill === "reading" ? part?.gaps?.[k] : part?.items?.[k];
+    if (!question || (skill !== "reading" && question.q !== item.q) || question.o[question.a] !== item.o[item.a]) return null;
+
+    const index = skill === "listening" ? listeningScreens(test).findIndex((s) => s.kind === "mcq" && s.pi === pi && s.k === k) : k;
+    const at = requestedAt ?? item.attemptAt;
+    const attempt = FA.getAttempts(skill, test.id).find((entry) => {
+      if (!entry || !Number.isSafeInteger(entry.at) || !Array.isArray(entry.ans) || (at != null && String(entry.at) !== String(at))) return false;
+      const answer = skill === "reading" ? entry.ans[pi]?.[k] : entry.ans[index];
+      const selected = optIdx(question.o, answer);
+      return selected != null && selected !== question.a;
+    });
+    return attempt ? { skill, test, attempt } : null;
+  }
+
+  function viewWrongAttempt(encodedId, at) {
+    if (!/^\d+$/.test(at || "")) return viewGym(true);
+    let id;
+    try { id = decodeURIComponent(encodedId); } catch (e) { return viewGym(true); }
+    const item = FA.getWrongbook().find((w) => w.id === id);
+    const source = item && wrongAttempt(item, at);
+    if (!source) return viewGym(true, "Lượt làm bài này không còn trong lịch sử.");
+    const { skill, test, attempt } = source;
+    if (isLocked(skill, test)) {
+      if (FA.plan && !FA.plan.loaded()) return viewLocked(skill, test);
+      return viewGym(true, "Đề của lượt làm này hiện yêu cầu gói Pro.");
+    }
+    RUNNERS[skill](test, { ...attempt, reviewQuestion: item.id });
+  }
+
+  function wrongCard(item) {
+    const source = wrongAttempt(item);
+    const title = esc(item.q);
+    const passage = typeof item.passage === "string" ? item.passage.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "") : "";
+    const content = source
+      ? `<a class="wrong-open" href="#/gym/wrong/${encodeURIComponent(item.id)}/${source.attempt.at}">
+          <b>${title}</b><span>${item.attemptAt ? "Xem lượt làm bài" : "Xem lượt sai tìm thấy"} · ${esc(FA.fmtDate(source.attempt.at))} →</span>
+        </a>`
+      : `<details class="wrong-context"><summary><b>${title}</b> <span class="muted">· Xem ngữ cảnh</span></summary>
+          ${passage ? `<div class="passage mt-1">${esc(passage).replace(/\n/g, "<br>")}</div>` : ""}
+          ${Array.isArray(item.script) ? `<div class="transcript">${transcriptHTML(item.script.filter((line) => typeof line?.t === "string"))}</div>` : ""}
+          <div class="txt-ok mt-1">Đáp án: ${esc(item.o[item.a])}</div>
+          <div class="muted">${esc(item.e)}</div>
+        </details>`;
+    return `<div class="card wrong-card mb-2"><div class="row"><span class="pill gray">${esc(item.src)}</span><div class="spacer"></div><button class="btn btn-ghost btn-sm" data-del="${esc(item.id)}">Bỏ khỏi sổ</button></div>${content}</div>`;
+  }
+
+  function viewGym(wrongMode, notice) {
     view = "gym";
-    const wrong = FA.store.get("wrongbook", []);
-    const len = [10, 20].includes(FA.store.get("gym-len", 10)) ? FA.store.get("gym-len", 10) : 10;
+    const wrong = FA.getWrongbook();
+    const len = [5, 10, 20].includes(FA.store.get("gym-len", 10)) ? FA.store.get("gym-len", 10) : 10;
+    const speedMode = !!FA.store.get("gym-speed", false);
     const today = FA.daily ? FA.daily.today() : 0, goal = FA.daily ? FA.daily.goal() : 0, streak = FA.daily ? FA.daily.streak() : 0;
     const roadmap = FA.store.get("roadmap", {}) || {};
     const suggestLv = { B1: "A2", B2: "B1", C1: "B2" }[roadmap.target || "B2"] || "B1";
     app.innerHTML = `
-      <div class="page"><div class="container narrow">
+      <div class="page"><div class="container">
         <div class="crumbs"><a href="#/">← Luyện đề</a> / Ôn tập</div>
-        <section class="gym-hero">
+        <section class="card gym-hero">
           <div style="flex:1;min-width:230px">
             <span class="eyebrow">Ôn tập nhanh</span>
             <h1 class="page-title">⚡ Mỗi ngày một hiệp ngắn</h1>
-            <p class="page-sub mb-0">Không bấm giờ — chọn xong biết ngay đúng sai và vì sao. Câu sai tự vào <b>Sổ câu sai</b>; ôn lại đúng thì tự gỡ ra.</p>
+            <p class="page-sub mb-0">Chọn chế độ thư thả hoặc phản xạ 15s/câu — làm xong biết ngay giải thích. Câu sai tự vào <b>Sổ câu sai</b>; ôn lại đúng sẽ tự gỡ.</p>
           </div>
           ${FA.daily ? `<div class="gym-goal">
             <div class="ring" style="--p:${goal ? Math.min(100, Math.round((today / goal) * 100)) : 0}" data-label="${today}"></div>
@@ -1835,29 +2129,46 @@
           </div>` : ""}
         </section>
         <div class="tabs"><a class="tab ${!wrongMode ? "active" : ""}" href="#/gym">⚡ Luyện nhanh</a><a class="tab ${wrongMode ? "active" : ""}" href="#/gym/wrong">📒 Sổ câu sai (${wrong.length})</a></div>
+        ${notice ? `<p class="explain" role="status">${esc(notice)} <a href="#/gym/wrong">Về Sổ câu sai</a></p>` : ""}
         <div id="gymBody"></div>
       </div></div>`;
     const body = app.querySelector("#gymBody");
     if (!wrongMode) {
       body.innerHTML = `
-        <div class="row mb-2" style="gap:8px"><span class="muted" style="font-size:.9rem">Số câu mỗi hiệp:</span>
-          ${[10, 20].map((n) => `<button type="button" class="chip ${n === len ? "active" : ""}" data-len="${n}">${n} câu</button>`).join("")}</div>
+        <div class="card gym-prefs mb-3">
+          <div class="row" style="gap:8px">
+            <span class="muted" style="font-size:.88rem;font-weight:600">Số câu:</span>
+            ${[5, 10, 20].map((n) => `<button type="button" class="chip ${n === len ? "active" : ""}" data-len="${n}">${n} câu</button>`).join("")}
+          </div>
+          <div class="row" style="gap:8px">
+            <span class="muted" style="font-size:.88rem;font-weight:600">Chế độ:</span>
+            <button type="button" class="chip ${!speedMode ? "active" : ""}" data-speed="0">🧘 Thư thả</button>
+            <button type="button" class="chip ${speedMode ? "active" : ""}" data-speed="1">⚡ Phản xạ (15s/câu)</button>
+          </div>
+        </div>
         <h3 class="gym-h">Câu hỏi từ đề thi</h3>
-        <div class="gym-srcs">${GYM_SRC.map(([k, ic, n, d]) => `<button type="button" class="card gym-src" data-src="${k}"><span class="gym-src-ic">${ic}</span><div><b>${n}</b><span>${d}</span><span class="gym-n">${gymPool(k).length.toLocaleString("vi-VN")} câu</span></div></button>`).join("")}</div>
+        <div class="gym-srcs">${GYM_SRC.map(([k, ic, n, d]) => `<button type="button" class="card gym-src" data-src="${k}" data-sk="${k === "mix" ? "grammar" : k}"><span class="gym-src-ic">${ic}</span><div><b>${n}</b><span>${d}</span><span class="gym-n">${gymPool(k).length.toLocaleString("vi-VN")} câu</span></div></button>`).join("")}</div>
         ${VOCAB_LV.length ? `<h3 class="gym-h">Từ vựng theo cấp độ CEFR <span class="muted" style="font-weight:400;font-size:.88rem">· chọn nghĩa đúng của từ</span></h3>
         <div class="gym-lvs">${VOCAB_LV.map((d) => `<button type="button" class="gym-lv ${d.en === suggestLv ? "sug" : ""}" data-deck="${d.id}"><b>${d.emoji} ${esc(d.en)}</b><span>${d.n.toLocaleString("vi-VN")} từ</span>${d.en === suggestLv ? `<em>Gợi ý</em>` : ""}</button>`).join("")}</div>` : ""}
         <div class="gym-links">
           <a href="grammar.html">📘 Chưa chắc lý thuyết? Học ngữ pháp A1–C2 →</a>
           <a href="flashcards.html">🃏 Học thẻ từ vựng & ôn từ khó →</a>
-          <a href="#/">⚡ Sẵn sàng làm cả đề? Vào Luyện đề →</a>
+          <a href="tips.html">💡 Xem 20 mẹo thi thực chiến →</a>
         </div>`;
       body.querySelectorAll("[data-len]").forEach((b) => (b.onclick = () => { FA.store.set("gym-len", +b.dataset.len); viewGym(false); }));
-      body.querySelectorAll("[data-src]").forEach((b) => (b.onclick = () => gymSession(FA.shuffle(gymPool(b.dataset.src)).slice(0, len), false, body)));
+      body.querySelectorAll("[data-speed]").forEach((b) => (b.onclick = () => { FA.store.set("gym-speed", b.dataset.speed === "1"); viewGym(false); }));
+      body.querySelectorAll("[data-src]").forEach((b) => (b.onclick = () => {
+        const src = b.dataset.src;
+        gymSession(FA.shuffle(gymPool(src)).slice(0, len), false, body, { speed: speedMode, replayFn: () => gymSession(FA.shuffle(gymPool(src)).slice(0, len), false, body, { speed: speedMode }) });
+      }));
       body.querySelectorAll("[data-deck]").forEach((b) => (b.onclick = async () => {
         b.disabled = true;
         const old = b.innerHTML;
         b.innerHTML = "<b>⏳ Đang tải…</b>";
-        try { const deck = await loadVocabDeck(b.dataset.deck); if (view === "gym") gymSession(vocabItems(deck, len), false, body); }
+        try {
+          const deck = await loadVocabDeck(b.dataset.deck);
+          if (view === "gym") gymSession(vocabItems(deck, len), false, body, { speed: speedMode, replayFn: () => gymSession(vocabItems(deck, len), false, body, { speed: speedMode }) });
+        }
         catch (e) { FA.toast("Không tải được bộ từ — kiểm tra mạng rồi thử lại."); b.disabled = false; b.innerHTML = old; }
       }));
     } else {
@@ -1872,10 +2183,9 @@
         body.innerHTML = `
           <div class="row mb-2" style="gap:6px">${[["", "Tất cả", wrong.length]].concat(Object.entries(kinds).map(([k, n]) => [k, k, n])).map(([k, lb, n]) => `<button type="button" class="chip ${k === kind ? "active" : ""}" data-kind="${esc(k)}">${esc(lb)} · ${n}</button>`).join("")}</div>
           <div class="row mb-2"><button class="btn btn-primary" id="reviewAll">Ôn lại ${Math.min(len, list.length)} câu${kind ? " " + esc(kind) : ""}</button><div class="spacer"></div><button class="btn btn-ghost btn-sm" id="clearAll">Xóa hết</button></div>
-          ${list.map((w) => `<div class="card mb-2" style="padding:14px 16px"><div class="row"><span class="pill gray">${esc(w.src)}</span><div class="spacer"></div><button class="btn btn-ghost btn-sm" data-del="${esc(w.id)}">Bỏ khỏi sổ</button></div>
-            <div class="mt-1"><b>${esc(w.q)}</b></div><div class="txt-ok" style="font-size:.92rem">Đáp án: ${esc(w.o[w.a])}</div><div class="muted" style="font-size:.88rem">${esc(w.e)}</div></div>`).join("")}`;
+          ${list.map(wrongCard).join("")}`;
         body.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => { kind = gymKind = b.dataset.kind; draw(); }));
-        body.querySelector("#reviewAll").onclick = () => gymSession(FA.shuffle(list.slice()).slice(0, len), true, body);
+        body.querySelector("#reviewAll").onclick = () => gymSession(FA.shuffle(list.slice()).slice(0, len), true, body, { speed: speedMode });
         body.querySelector("#clearAll").onclick = async () => { if (await FA.confirm("Xóa toàn bộ Sổ câu sai?", { title: "Xóa Sổ câu sai", okText: "Xóa hết", danger: true })) { FA.store.set("wrongbook", []); viewGym(true); } };
         body.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { FA.removeWrong(b.dataset.del); viewGym(true); }));
       };
@@ -1892,14 +2202,67 @@
     if ((m = id.match(/-p(\d+)-i(\d+)$/))) return `Câu ${+m[2] + 1}: ${q}`;
     return q;
   }
-  function gymSession(items, fromWrong, body) {
+  function gymSession(items, fromWrong, body, opts) {
+    opts = opts || {};
     view = "";
-    let i = 0, correct = 0, chosen = null;
+    let i = 0, correct = 0, chosen = null, combo = 0, maxCombo = 0, timedOut = false;
+    let qTimer = null;
+    const stopQTimer = () => { if (qTimer) { clearInterval(qTimer); qTimer = null; } };
+    const endSession = () => { stopQTimer(); document.removeEventListener("keydown", onKey); FA.stopSpeak(); };
+    cleanup.push(endSession);
+
+    const pickAnswer = (k, isTimeout) => {
+      if (chosen != null) return;
+      stopQTimer();
+      const it = items[i];
+      chosen = k;
+      timedOut = !!isTimeout;
+      FA.daily.add(FA.daily.PTS.item);
+      if (chosen === it.a) {
+        correct++;
+        combo++;
+        if (combo > maxCombo) maxCombo = combo;
+        if (fromWrong) FA.removeWrong(it.id);
+      } else {
+        combo = 0;
+        FA.addWrong(it);
+      }
+      draw();
+    };
+    const nextQ = () => { stopQTimer(); FA.stopSpeak(); i++; chosen = null; timedOut = false; draw(); };
+    const onKey = (e) => {
+      if (e.target && e.target.matches && e.target.matches("input,textarea,select")) return;
+      if (i >= items.length) return;
+      if (chosen == null) {
+        const map = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, b: 1, c: 2, d: 3 };
+        const idx = map[e.key.toLowerCase()];
+        if (idx != null && idx < items[i].o.length) pickAnswer(idx, false);
+      } else if (e.key === "Enter" || e.key === "ArrowRight") {
+        e.preventDefault();
+        nextQ();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+
     const draw = () => {
+      stopQTimer();
       if (i >= items.length) {
-        body.innerHTML = `<div class="card center"><div class="ring-lg" style="--p:${Math.round((correct / items.length) * 100)};margin:0 auto"><div><b>${correct}</b><span>/${items.length}</span></div></div>
-          <h2 class="mt-2">${correct === items.length ? "Hoàn hảo! 🎉" : "Xong một hiệp! 💪"}</h2><p class="muted">${fromWrong ? "Câu đúng đã được gỡ khỏi Sổ câu sai." : "Câu sai đã được lưu vào Sổ câu sai."}</p>
-          <div class="row" style="justify-content:center"><a class="btn btn-primary" href="${fromWrong ? "#/gym/wrong" : "#/gym"}" id="again">Tập tiếp</a></div></div>`;
+        endSession();
+        const pct = items.length ? Math.round((correct / items.length) * 100) : 0;
+        body.innerHTML = `<div class="card center"><div class="ring-lg" style="--p:${pct};margin:0 auto"><div><b>${correct}</b><span>/${items.length}</span></div></div>
+          <h2 class="mt-2">${correct === items.length ? "Hoàn hảo! 🎉" : pct >= 80 ? "Rất tốt! 🔥" : "Xong một hiệp! 💪"}</h2>
+          <div class="row mt-1 mb-2" style="justify-content:center;gap:8px">
+            <span class="pill green">Độ chính xác ${pct}%</span>
+            ${maxCombo >= 2 ? `<span class="pill hot">🔥 Combo cao nhất ×${maxCombo}</span>` : ""}
+            ${opts.speed ? `<span class="pill">⚡ Chế độ phản xạ</span>` : ""}
+          </div>
+          <p class="muted">${fromWrong ? "Câu đúng đã được gỡ khỏi Sổ câu sai." : "Câu sai đã được lưu vào Sổ câu sai để ôn lại."}</p>
+          <div class="row" style="justify-content:center;gap:10px">
+            ${opts.replayFn ? `<button type="button" class="btn btn-primary" id="replaySame">⚡ Làm hiệp mới ngay</button>` : ""}
+            <a class="btn ${opts.replayFn ? "btn-outline" : "btn-primary"}" href="${fromWrong ? "#/gym/wrong" : "#/gym"}" id="again">Về trang Ôn tập</a>
+          </div></div>`;
+        const rep = body.querySelector("#replaySame");
+        if (rep && opts.replayFn) rep.onclick = () => opts.replayFn();
         body.querySelector("#again").onclick = (e) => { e.preventDefault(); viewGym(fromWrong); };
         if (items.length >= 5 && correct / items.length >= 0.9 && FA.celebrate) FA.celebrate({ icon: "🎆", title: `Xuất sắc! Đúng ${correct}/${items.length} câu`, sub: correct === items.length ? "Không sai câu nào — hoàn hảo!" : "Đạt từ 90% trở lên — tiếp tục nhé!", confetti: true });
         return;
@@ -1907,8 +2270,14 @@
       const it = items[i];
       const ans = chosen != null;
       body.innerHTML = `
+        <div class="row mb-2" style="gap:8px;margin-bottom:14px">
+          <button type="button" class="btn btn-ghost btn-sm" id="gExit">← Đổi nguồn</button>
+          <div class="spacer"></div>
+          ${combo >= 2 ? `<span class="pill hot">🔥 Combo ×${combo}</span>` : ""}
+          ${opts.speed && !ans ? `<span class="timer" id="gSec" style="padding:4px 10px;min-width:58px;font-size:.9rem">15s</span>` : ""}
+        </div>
         <div class="progress"><i style="width:${(i / items.length) * 100}%"></i></div>
-        <div class="progress-meta"><span>Câu ${i + 1}/${items.length}</span><span>Đúng ${correct}</span></div>
+        <div class="progress-meta"><span>Câu ${i + 1}/${items.length}</span><span>Đúng ${correct} · Phím 1–4 chọn, Enter đi tiếp</span></div>
         <div class="q-card">
           <div class="q-part">${esc(it.src)}</div>
           ${it.instr ? `<div class="q-instr">${esc(it.instr)}</div>` : ""}
@@ -1916,21 +2285,25 @@
           ${it.script ? `<div class="audio-box"><button class="play-btn" id="gplay">▶</button><div class="info"><b>Nghe đoạn hội thoại</b><br>Ôn tập: nghe không giới hạn</div></div>` : ""}
           <div class="q-text">${esc(it.q)}</div>
           ${it.o.map((o, k) => `<button class="opt ${ans ? (k === it.a ? "correct" : k === chosen ? "wrong" : "") : ""}" data-k="${k}" ${ans ? "disabled" : ""}><span class="key">${"ABCD"[k]}</span>${esc(o)}</button>`).join("")}
-          ${ans ? `<div class="explain"><b>${chosen === it.a ? "✅ Chính xác!" : "❌ Chưa đúng."}</b> ${esc(it.e)}</div>${it.script ? `<div class="transcript">${transcriptHTML(it.script)}</div>` : ""}
+          ${ans ? `<div class="explain"><b>${timedOut ? "⏰ Hết giờ!" : chosen === it.a ? "✅ Chính xác!" : "❌ Chưa đúng."}</b> ${esc(it.e)}</div>${it.script ? `<div class="transcript">${transcriptHTML(it.script)}</div>` : ""}
           <div class="row mt-1"><div class="spacer"></div>${FA.reportBtn({ skill: (it.src.split("·")[0] || "").trim().toLowerCase(), testId: String(it.id).split("-")[0], testTitle: it.src, ref: gymRef(it) }, "Báo lỗi câu này")}</div>` : ""}
         </div>
         ${ans ? `<div class="exam-nav"><span></span><button class="btn btn-primary" id="gnext">${i < items.length - 1 ? "Câu tiếp →" : "Xem kết quả"}</button></div>` : ""}`;
+      body.querySelector("#gExit").onclick = () => { endSession(); viewGym(fromWrong); };
       const gp = body.querySelector("#gplay");
       if (gp) gp.onclick = () => FA.speak(it.script).catch(() => FA.toast("Trình duyệt không hỗ trợ giọng đọc."));
-      body.querySelectorAll(".opt[data-k]").forEach((b) => (b.onclick = () => {
-        chosen = +b.dataset.k;
-        FA.daily.add(FA.daily.PTS.item);
-        if (chosen === it.a) { correct++; if (fromWrong) FA.removeWrong(it.id); }
-        else FA.addWrong(it);
-        draw();
-      }));
+      body.querySelectorAll(".opt[data-k]").forEach((b) => (b.onclick = () => pickAnswer(+b.dataset.k, false)));
       const gn = body.querySelector("#gnext");
-      if (gn) gn.onclick = () => { FA.stopSpeak(); i++; chosen = null; draw(); };
+      if (gn) gn.onclick = nextQ;
+      if (opts.speed && !ans) {
+        let left = 15;
+        const secEl = body.querySelector("#gSec");
+        qTimer = setInterval(() => {
+          left--;
+          if (secEl) { secEl.textContent = left + "s"; secEl.classList.toggle("warn", left <= 5); }
+          if (left <= 0) pickAnswer(-1, true);
+        }, 1000);
+      }
     };
     draw();
   }
@@ -1957,16 +2330,16 @@
     all[id] = list.sort((a, b) => b.at - a.at).slice(0, 10);
     FA.store.set("mock", all);
   }
-  /* Speaking tự chấm (không có AI) mà người dùng chưa bấm "Lưu điểm" → điểm chỉ là mặc định 3/5 mỗi part:
-     KHÔNG cộng vào Overall (ghi rõ "chờ chấm Speaking") để điểm tổng không bị thổi phồng. */
-  const speakPending = (run) => !!(run.os.speaking && run.os.speaking.selfScore && !run.speakSaved);
   function mockRecord(run, status) {
     const scores = {}, cefrs = {};
-    const pend = speakPending(run);
+    const sp = run.os.speaking;
+    const selfWait = !!(sp && sp.selfScore && !run.speakSaved);
+    const pend = !!(sp && (sp.speakPending || selfWait));
     MOCK_ORDER.forEach((k) => {
       const o = run.os[k];
-      scores[k] = o && !(k === "speaking" && pend) ? o.score : null;
-      cefrs[k] = o && !(k === "speaking" && pend) ? o.cefr || "" : ""; // CEFR của runner (Listening/Reading xét trên điểm chưa làm tròn)
+      const hide = k === "speaking" && selfWait;
+      scores[k] = o && !hide ? o.score : null;
+      cefrs[k] = o && !hide ? o.cefr || "" : ""; // CEFR của runner (Listening/Reading xét trên điểm chưa làm tròn)
     });
     const overall = CORE_SKILLS.reduce((n, k) => n + (scores[k] || 0), 0);
     return { at: run.at, finishedAt: Date.now(), status, strikes: run.strikes || 0, scores, cefrs, overall, cefr: FA.toCEFR("overall", overall), speakPending: pend || undefined };
@@ -2063,7 +2436,7 @@
         </div>
         <div id="roomNote"></div>
         ${hist.length ? `<div class="mt-4"><h3>Lịch sử Full Test</h3><div class="tbl-wrap"><table class="tbl"><tr><th>Thời gian</th><th>Overall</th><th>L · R · S · W</th><th>Grammar</th><th>Trạng thái</th></tr>
-          ${hist.map((r) => `<tr><td>${FA.fmtDate(r.at)}</td><td><b>${r.overall}</b>/200 · ${esc(r.cefr)}${r.speakPending ? `<br><span class="muted" style="font-size:.82rem">tạm tính, chưa gồm Speaking</span>` : ""}</td><td>${CORE_SKILLS.map((k) => (r.scores[k] == null ? "–" : r.scores[k])).join(" · ")}</td><td>${r.scores.grammar == null ? "–" : r.scores.grammar + "/50"}</td><td>${MOCK_STATUS[r.status] || esc(r.status)}${r.strikes ? `<br><span class="muted" style="font-size:.85rem">⚠️ ${r.strikes} lần rời màn hình</span>` : ""}</td></tr>`).join("")}
+          ${hist.map((r) => `<tr><td>${FA.fmtDate(r.at)}</td><td><b>${r.overall}</b>/200 · ${esc(r.cefr)}${r.speakPending ? `<br><span class="muted" style="font-size:.82rem">${r.scores.speaking == null ? "tạm tính, chưa gồm Speaking" : "tạm tính, Speaking chưa chấm đủ"}</span>` : ""}</td><td>${CORE_SKILLS.map((k) => (r.scores[k] == null ? "–" : r.scores[k])).join(" · ")}</td><td>${r.scores.grammar == null ? "–" : r.scores.grammar + "/50"}</td><td>${MOCK_STATUS[r.status] || esc(r.status)}${r.strikes ? `<br><span class="muted" style="font-size:.85rem">⚠️ ${r.strikes} lần rời màn hình</span>` : ""}</td></tr>`).join("")}
         </table></div><p class="muted" style="font-size:.85rem">Muốn xem lại bài làm từng phần: vào đề lẻ tương ứng → Lịch sử làm bài → Xem lại.</p></div>` : ""}
       </div></div>`;
     app.querySelector("#openRoom").onclick = () => {
@@ -2140,7 +2513,7 @@
   function mockCollect(o) {
     const run = mockRun;
     clearDraft(o.skill, o.test.id);
-    o.attemptAt = FA.saveAttempt(o.skill, o.test.id, o.score, { cefr: o.cefr, ans: o.ans, mock: run.m.id });
+    saveExamAttempt(o, { mock: run.m.id });
     run.os[o.skill] = o;
     const next = run.idx + 1;
     if (run.terminated) return mockEnd("terminated");
@@ -2198,17 +2571,20 @@
     saveMockRec(run.m.id, rec);
     if (render === false) return;
     viewMockResult(run, rec);
-    if (status === "done" && FA.celebrate) FA.celebrate(rec.speakPending
-      ? { icon: "🏁", title: `Hoàn thành ${run.m.title}!`, sub: "Tự chấm Speaking ở tab bên dưới để có điểm Overall đầy đủ." }
-      : rec.overall >= 180
-        ? { icon: "🎆", title: `Xuất sắc! ${run.m.title}: ${rec.overall}/200 (${Math.round(rec.overall / 2)}%)`, sub: `Bậc CEFR ước lượng ${rec.cefr} — quá đỉnh!`, confetti: true }
-        : { icon: "🏁", title: `Hoàn thành ${run.m.title}: ${rec.overall}/200`, sub: `Bậc CEFR ước lượng ${rec.cefr} — xem chi tiết từng phần bên dưới.`, confetti: false });
+    if (status === "done" && FA.celebrate) {
+      const selfWait = !!(run.os.speaking && run.os.speaking.selfScore);
+      FA.celebrate(rec.speakPending
+        ? { icon: "🏁", title: `Hoàn thành ${run.m.title}!`, sub: selfWait ? "Tự chấm Speaking ở tab bên dưới để có điểm Overall đầy đủ." : "Mở tab Speaking để xem câu nào AI chưa chấm được." }
+        : rec.overall >= 180
+          ? { icon: "🎆", title: `Xuất sắc! ${run.m.title}: ${rec.overall}/200 (${Math.round(rec.overall / 2)}%)`, sub: `Bậc CEFR ước lượng ${rec.cefr} — quá đỉnh!`, confetti: true }
+          : { icon: "🏁", title: `Hoàn thành ${run.m.title}: ${rec.overall}/200`, sub: `Bậc CEFR ước lượng ${rec.cefr} — xem chi tiết từng phần bên dưới.`, confetti: false });
+    }
   }
 
   function viewMockResult(run, rec) {
     view = "mockResult";
     const m = run.m;
-    const tileNote = (k) => (k === "speaking" && rec.speakPending ? "chờ tự chấm" : rec.scores[k] == null ? "chưa làm" : k === "grammar" ? "không cộng Overall" : esc((rec.cefrs && rec.cefrs[k]) || ""));
+    const tileNote = (k) => (k === "speaking" && rec.speakPending ? (rec.scores[k] == null ? "chờ tự chấm" : "điểm tạm tính") : rec.scores[k] == null ? "chưa làm" : k === "grammar" ? "không cộng Overall" : esc((rec.cefrs && rec.cefrs[k]) || ""));
     const summary = () => `
       <div class="result-hero">
         <div class="ring-lg" style="--p:${Math.round((rec.overall / 200) * 100)}"><div><b>${rec.overall}</b><span>/200</span></div></div>
@@ -2219,8 +2595,7 @@
           <div class="mock-scores">${MOCK_ORDER.map((k) => `<div class="${k === "grammar" ? "g" : ""}"><span>${SKILLS[k].icon} ${esc(short(k))}</span><b>${rec.scores[k] == null ? "–" : rec.scores[k]}<small>/50</small></b><em>${tileNote(k)}</em></div>`).join("")}</div>
           ${rec.status === "terminated" ? `<div class="explain mt-1">⛔ ${rec.strikes > 1 ? `Bạn đã rời màn hình thi ${rec.strikes} lần` : "Bạn đã rời màn hình thi"}${run.endReason ? ` (${esc(run.endReason.replace(/\.$/, ""))})` : ""} nên bài thi tự nộp phần đang làm và dừng. Các phần chưa làm tính 0 điểm.</div>` : rec.status === "aborted" ? `<div class="explain mt-1">⏹ Bạn đã kết thúc sớm — các phần chưa làm tính 0 điểm.</div>` : ""}
           ${rec.strikes && rec.status !== "terminated" ? `<p class="muted mb-0 mt-1" style="font-size:.88rem">⚠️ Ghi nhận ${rec.strikes} lần rời màn hình trong lúc thi.</p>` : ""}
-          ${rec.speakPending ? `<div class="explain mt-1">🎙️ <b>Overall đang tạm tính, chưa gồm Speaking.</b> Không có AI chấm nên bạn cần tự chấm: mở tab Speaking bên dưới, nghe lại bản ghi, kéo thanh điểm từng part rồi bấm <b>Lưu điểm</b> — Overall và bậc CEFR sẽ tự cập nhật.</div>`
-            : run.os.speaking ? `<p class="muted mb-0 mt-1" style="font-size:.88rem">🎙️ Speaking ${run.os.speaking.selfScore ? "theo điểm bạn tự chấm" : "do AI chấm sẵn"} — có thể chỉnh lại ở tab Speaking (bấm <b>Lưu điểm</b>), Overall tự cập nhật.</p>` : ""}
+          ${rec.speakPending ? `<div class="explain mt-1">🎙️ <b>Overall đang tạm tính${rec.scores.speaking == null ? ", chưa gồm Speaking" : ""}.</b> ${rec.scores.speaking == null ? "Không dùng AI nên bạn cần tự chấm: mở tab Speaking bên dưới, nghe lại bản ghi, chọn điểm từng part rồi bấm <b>Lưu điểm tự chấm</b> — Overall và bậc CEFR sẽ tự cập nhật." : "AI chưa chấm được một số câu Speaking. Mở tab Speaking để xem hoặc tự chấm bù."}</div>` : ""}
         </div>
       </div>`;
     const done = MOCK_ORDER.filter((k) => run.os[k]);
@@ -2252,6 +2627,7 @@
       const noteEl = app.querySelector(`[data-mnote="${k}"]`), rv = app.querySelector(`[data-mrev="${k}"]`);
       noteEl.innerHTML = noteHTML(o);
       const update = (n) => {
+        const wasPending = !!rec.speakPending;
         Object.assign(o, n);
         if (k === "speaking") run.speakSaved = true; // người dùng đã tự chấm → tính Speaking vào Overall
         if (o.attemptAt) FA.updateAttempt(o.skill, o.test.id, o.attemptAt, Object.assign({ score: o.score, cefr: o.cefr }, n.ans ? { ans: n.ans } : {}));
@@ -2263,7 +2639,9 @@
         noteEl.innerHTML = noteHTML(o);
         const tb = app.querySelector(`[data-mt="${k}"]`);
         if (tb) tb.textContent = `${SKILLS[k].icon} ${short(k)} · ${o.score}/50`;
-        if (rec.status === "done" && k === "speaking" && FA.celebrate) FA.celebrate({ icon: rec.overall >= 180 ? "🎆" : "🏁", title: `Overall ${run.m.title}: ${rec.overall}/200`, sub: `Đã gồm Speaking — bậc CEFR ước lượng ${rec.cefr}.${rec.overall >= 180 ? " Xuất sắc!" : ""}`, confetti: rec.overall >= 180 });
+        if (rec.status === "done" && k === "speaking" && wasPending && !rec.speakPending && FA.celebrate) {
+          FA.celebrate({ icon: rec.overall >= 180 ? "🎆" : "🏁", title: `Overall ${run.m.title}: ${rec.overall}/200`, sub: `Đã gồm Speaking — bậc CEFR ước lượng ${rec.cefr}.${rec.overall >= 180 ? " Xuất sắc!" : ""}`, confetti: rec.overall >= 180 });
+        }
       };
       watchReports(rv, k, o.test);
       o.review(rv, update);

@@ -59,7 +59,7 @@
     header.className = "site-header";
     header.innerHTML = `
       <div class="container">
-        <a class="logo" href="index.html" aria-label="FlashAptis trang chủ"><span class="logo-badge"><img class="logo-img" src="assets/img/brand/mascot-192.webp" width="70" height="70" alt="" decoding="async"></span><span class="logo-text"><span class="logo-name"><span class="flash">Flash</span><span class="aptis">Aptis</span></span><span class="logo-tag">Luyện thi Aptis</span></span></a>
+        <a class="logo" href="./" aria-label="FlashAptis trang chủ"><span class="logo-badge"><img class="logo-img" src="assets/img/brand/mascot-192.webp" width="70" height="70" alt="" decoding="async"></span><span class="logo-text"><span class="logo-name"><span class="flash">Flash</span><span class="aptis">Aptis</span></span><span class="logo-tag">Luyện thi Aptis</span></span></a>
         <nav class="nav" aria-label="Điều hướng chính">
           ${NAV.map((n) => `<a href="${n.href}" data-nav="${n.key}" class="${n.key === active ? "active" : ""}${n.key === "pricing" ? " nav-pro" : ""}${n.hot ? " nav-hot" : ""}"${n.key === active ? ' aria-current="page"' : ""}>${n.key === "pricing" ? "⭐ " : n.hot ? "⚡ " : ""}${n.label}</a>`).join("")}
           <button type="button" class="nav-theme" aria-pressed="false">🌙 Giao diện tối</button><!-- chỉ hiện trong menu điện thoại -->
@@ -137,7 +137,7 @@
     footer.innerHTML = `
       <div class="container">
         <div>
-          <a class="logo logo-foot" href="index.html" aria-label="FlashAptis trang chủ"><span class="logo-badge"><img class="logo-img" src="assets/img/brand/mascot-192.webp" width="56" height="56" alt="" decoding="async"></span><span class="logo-text"><span class="logo-name"><span class="flash">Flash</span><span class="aptis">Aptis</span></span><span class="logo-tag">Luyện thi Aptis</span></span></a>
+          <a class="logo logo-foot" href="./" aria-label="FlashAptis trang chủ"><span class="logo-badge"><img class="logo-img" src="assets/img/brand/mascot-192.webp" width="56" height="56" alt="" decoding="async"></span><span class="logo-text"><span class="logo-name"><span class="flash">Flash</span><span class="aptis">Aptis</span></span><span class="logo-tag">Luyện thi Aptis</span></span></a>
           <div class="mt-1">Luyện thi Aptis ESOL miễn phí · Học nhanh như tia chớp.</div>
           <div class="mt-1" style="font-size:.8rem">Aptis là nhãn hiệu của British Council. FlashAptis là dự án học tập độc lập, không liên kết với British Council. Điểm trên web chỉ mang tính ước lượng.</div>
         </div>
@@ -175,13 +175,25 @@
   };
 
   /* Sổ câu sai */
-  FA.addWrong = function (item) {
+  function storedWrongbook() {
     const list = FA.store.get("wrongbook", []);
-    if (!list.some((x) => x.id === item.id)) list.unshift(item);
-    FA.store.set("wrongbook", list.slice(0, 300));
+    return Array.isArray(list) ? list : [];
+  }
+  // Dữ liệu từ bản cũ có thể còn dấu gỡ câu chỉ gồm ID, không có đề và đáp án.
+  const isWrongbookItem = (item) => item && !item.removed &&
+    typeof item.id === "string" && typeof item.src === "string" && typeof item.q === "string" &&
+    Array.isArray(item.o) && Number.isInteger(item.a) && typeof item.o[item.a] === "string";
+  FA.getWrongbook = () => storedWrongbook().filter(isWrongbookItem);
+  FA.addWrong = function (item) {
+    const list = storedWrongbook();
+    const previous = list.find((x) => x?.id === item.id && isWrongbookItem(x));
+    if (previous && !(item.attemptAt > (previous.attemptAt || 0))) return;
+    const next = list.filter((x) => x?.id !== item.id);
+    next.unshift(item);
+    FA.store.set("wrongbook", next.slice(0, 300));
   };
   FA.removeWrong = function (id) {
-    FA.store.set("wrongbook", FA.store.get("wrongbook", []).filter((x) => x.id !== id));
+    FA.store.set("wrongbook", storedWrongbook().filter((x) => x?.id !== id));
   };
 
   /* ---------- Toast & Hộp thoại xác nhận ---------- */
@@ -457,13 +469,29 @@
         u.onboundary = (ev) => {
           if (gen === speakGen && typeof ev.charIndex === "number") report(((doneChars + ev.charIndex) / totalChars) * 100);
         };
+        let settled = false, startTimer = null, endTimer = null;
         const advance = (delay) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(startTimer);
+          clearTimeout(endTimer);
           doneChars += ln.t ? ln.t.length : 0;
           report((doneChars / totalChars) * 100);
           setTimeout(next, delay);
         };
+        // Bảo vệ chống treo trên iOS Safari / Chrome mobile: nếu trình duyệt im lặng chặn TTS (không bắn onstart/onend) thì tự chuyển tiếp
+        const maxMs = Math.max(8000, Math.min(45000, (ln.t ? ln.t.length : 40) * 150));
+        u.onstart = () => {
+          clearTimeout(startTimer);
+          endTimer = setTimeout(() => advance(50), maxMs);
+        };
         u.onend = () => advance(350);
         u.onerror = () => advance(50);
+        startTimer = setTimeout(() => {
+          if (!settled && !speechSynthesis.speaking) advance(50);
+          else if (!settled) endTimer = setTimeout(() => advance(50), maxMs);
+        }, 2500);
+        try { speechSynthesis.resume(); } catch (e) {}
         speechSynthesis.speak(u);
       };
       next();
@@ -655,4 +683,124 @@
       if (!any && tabs.parentElement) FA.fxIn(tabs.parentElement.nextElementSibling);
     }, 0);
   });
+
+  /* ---------- Hệ thống Icon SVG Duotone Neo-Tactile (thay thế emoji mặc định kiểu Facebook/Windows) ---------- */
+  const ICO_BODY = {
+    grammar: '<path d="M5 7a2 2 0 0 1 2-2h3a2 2 0 1 1 4 0h3a2 2 0 0 1 2 2v3a2 2 0 1 1 0 4v3a2 2 0 0 1-2 2h-3a2 2 0 1 0-4 0H7a2 2 0 0 1-2-2v-3a2 2 0 1 0 0-4V7z" fill="currentColor" fill-opacity=".16"/><path d="M5 7a2 2 0 0 1 2-2h3a2 2 0 1 1 4 0h3a2 2 0 0 1 2 2v3a2 2 0 1 1 0 4v3a2 2 0 0 1-2 2h-3a2 2 0 1 0-4 0H7a2 2 0 0 1-2-2v-3a2 2 0 1 0 0-4V7z"/>',
+    listening: '<path d="M4 13a8 8 0 0 1 16 0" /><rect x="3" y="13" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".22"/><rect x="17" y="13" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".22"/><path d="M9 17v-2m3 3v-4m3 3v-2"/>',
+    reading: '<path d="M2 6.5A2.5 2.5 0 0 1 4.5 4H12v16H4.5A2.5 2.5 0 0 1 2 17.5z" fill="currentColor" fill-opacity=".15"/><path d="M22 6.5A2.5 2.5 0 0 0 19.5 4H12v16h7.5a2.5 2.5 0 0 0 2.5-2.5z" fill="currentColor" fill-opacity=".08"/><path d="M12 4v16M6 8.5h3M6 12h3M15 8.5h3M15 12h3"/>',
+    writing: '<path d="M14.5 4.5l5 5L8 21H3v-5L14.5 4.5z" fill="currentColor" fill-opacity=".18"/><path d="M12.5 6.5l5 5M14 21h7"/>',
+    speaking: '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" fill-opacity=".2"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7"/>',
+    bolt: '<path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z" fill="currentColor" fill-opacity=".24"/>',
+    flame: '<path d="M12 2.5c2.2 3.2 6 5.6 6 10.2a6 6 0 1 1-12 0c0-2.1.9-4.1 2.2-5.7.3 1.5 1.3 2.5 2.3 2.7C10.1 7.2 10.7 4.4 12 2.5z" fill="currentColor" fill-opacity=".24"/><path d="M12 18.5a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1.2-2.6-2.5-3.8-1.3 1.2-2.5 2.3-2.5 3.8a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    star: '<path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3z" fill="currentColor" fill-opacity=".24"/>',
+    flag: '<path d="M5 21V4m0 0h12l-2.5 4.5L17 13H5" fill="currentColor" fill-opacity=".18"/><path d="M5 21V4"/>',
+    books: '<rect x="4" y="4" width="5" height="16" rx="1.2" fill="currentColor" fill-opacity=".2"/><rect x="10" y="6" width="5" height="14" rx="1.2" fill="currentColor" fill-opacity=".12"/><path d="M16 5l4 14.5-3.5 1L12.5 6z" fill="currentColor" fill-opacity=".22"/>',
+    book: '<path d="M5 4.5A2.5 2.5 0 0 1 7.5 2H19v18H7.5A2.5 2.5 0 0 1 5 17.5z" fill="currentColor" fill-opacity=".18"/><path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H19M9 6.5h6M9 10h4"/>',
+    calc: '<rect x="4" y="3" width="16" height="18" rx="2.5" fill="currentColor" fill-opacity=".14"/><rect x="7.5" y="6" width="9" height="3.5" rx="1" fill="currentColor" fill-opacity=".24"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01M16 17h.01" stroke-width="2.6"/>',
+    bulb: '<path d="M9 18h6M10 21h4M8.5 14.5C7 13.3 6 11.5 6 9.5a6 6 0 1 1 12 0c0 2-1 3.8-2.5 5-.6.5-1 1.2-1 2v.5h-5v-.5c0-.8-.4-1.5-1-2z" fill="currentColor" fill-opacity=".2"/>',
+    chart: '<rect x="4" y="12" width="4" height="8" rx="1" fill="currentColor" fill-opacity=".18"/><rect x="10" y="8" width="4" height="12" rx="1" fill="currentColor" fill-opacity=".26"/><rect x="16" y="4" width="4" height="16" rx="1" fill="currentColor" fill-opacity=".34"/><path d="M3 20h18"/>',
+    target: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".12"/><circle cx="12" cy="12" r="4.8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+    search: '<circle cx="11" cy="11" r="6.5" fill="currentColor" fill-opacity=".14"/><path d="M20 20l-4.2-4.2"/>',
+    moon: '<path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z" fill="currentColor" fill-opacity=".22"/>',
+    sun: '<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity=".25"/><path d="M12 2.5v2M12 19.5v2M4.5 4.5l1.5 1.5M18 18l1.5 1.5M2.5 12h2M19.5 12h2M4.5 19.5L6 18M18 6l1.5-1.5"/>',
+    chat: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H9l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5z" fill="currentColor" fill-opacity=".18"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor" fill-opacity=".18"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2"/>',
+    cards: '<rect x="6" y="4" width="12" height="16" rx="2" fill="currentColor" fill-opacity=".2"/><path d="M4 7.5v11A2 2 0 0 0 6 20.5h9M10 10h4M10 13.5h3"/>',
+    notebook: '<rect x="5" y="3.5" width="14" height="17" rx="2" fill="currentColor" fill-opacity=".16"/><path d="M9 3.5v17M3.5 8h3M3.5 12h3M3.5 16h3M12 9h4M12 13h4"/>',
+    clipboard: '<rect x="5" y="5" width="14" height="16" rx="2" fill="currentColor" fill-opacity=".15"/><rect x="8.5" y="3" width="7" height="4" rx="1" fill="currentColor" fill-opacity=".25"/><path d="M9 11.5h6M9 15.5h4"/>',
+    speaker: '<path d="M4 9.5h4l5-4v13l-5-4H4z" fill="currentColor" fill-opacity=".22"/><path d="M16.5 8.5a4.5 4.5 0 0 1 0 7M19 6a8 8 0 0 1 0 12"/>',
+    highlighter: '<path d="M15.5 4.5l4 4L10 18l-5 1.5L6.5 14.5z" fill="currentColor" fill-opacity=".22"/><path d="M4 21h16"/>',
+    warn: '<path d="M12 3.5L21 19.5H3z" fill="currentColor" fill-opacity=".2"/><path d="M12 9.5v4.5M12 17h.01" stroke-width="2.2"/>',
+    shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+    flip: '<path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/>',
+    check: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".18"/><path d="M8.5 12.2l2.3 2.4 4.8-5.1"/>',
+    cross: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".16"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    retry: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".14"/><path d="M8.5 10.5a4 4 0 1 1 .8 4.2M8.5 7.5v3h3"/>',
+    sleep: '<path d="M5 7h6l-6 6h6M13 11h6l-6 6h6" stroke-width="2.1"/>',
+    hourglass: '<path d="M6.5 3h11M6.5 21h11M7.5 3v4.5L12 12l4.5-4.5V3M7.5 21v-4.5L12 12l4.5 4.5V21" fill="currentColor" fill-opacity=".14"/>',
+    pause: '<rect x="6" y="4.5" width="4.5" height="15" rx="1.4" fill="currentColor" fill-opacity=".24"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1.4" fill="currentColor" fill-opacity=".24"/>',
+    stop: '<rect x="5.5" y="5.5" width="13" height="13" rx="2.5" fill="currentColor" fill-opacity=".24"/>',
+    eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="currentColor" fill-opacity=".14"/><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".24"/>',
+    trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="currentColor" fill-opacity=".2"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1M12 14v4M8.5 21h7M10 18h4"/>',
+    sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6z" fill="currentColor" fill-opacity=".22"/><path d="M18.5 4.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>',
+    pin: '<path d="M12 21v-7M8 4h8l-1 5.5 2.5 2.5H6.5L9 9.5 8 4z" fill="currentColor" fill-opacity=".2"/>',
+    map: '<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5V6.5z" fill="currentColor" fill-opacity=".14"/><path d="M9 4v13.5M15 6.5V20"/>',
+    edit: '<rect x="4" y="4" width="16" height="16" rx="2.5" fill="currentColor" fill-opacity=".14"/><path d="M8 9h8M8 13h6M8 17h4"/>',
+    info: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".15"/><path d="M12 11v5M12 8h.01" stroke-width="2.2"/>',
+    flagmark: '<path d="M6 21V4m0 0h11l-2 4.5L17 13H6" fill="currentColor" fill-opacity=".22"/>',
+    clock: '<circle cx="12" cy="12.5" r="8" fill="currentColor" fill-opacity=".15"/><path d="M12 8.5v4l2.8 1.8M9.5 2.5h5"/>',
+    ban: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".14"/><path d="M6.5 6.5l11 11"/>',
+    save: '<path d="M5 4.5h11l3 3V19a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V6a1.5 1.5 0 0 1 1-1.5z" fill="currentColor" fill-opacity=".16"/><rect x="8" y="13" width="8" height="7" rx="1"/><path d="M8 4.5V9h7"/>',
+    download: '<path d="M12 4v11m0 0l-4-4m4 4l4-4M4 17.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-1.5"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".16"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" stroke-width="2.8"/>',
+    bot: '<rect x="4" y="7" width="16" height="12" rx="3" fill="currentColor" fill-opacity=".16"/><path d="M12 3v4M9 12.5h.01M15 12.5h.01M9.5 16h5" stroke-width="2.2"/>',
+  };
+  const EMOJI_MAP = {
+    "🧩": "grammar", "🎧": "listening", "📖": "reading", "✍️": "writing", "✍": "writing",
+    "🎙️": "speaking", "🎙": "speaking", "⚡": "bolt", "🔥": "flame", "⭐": "star",
+    "🏁": "flag", "📚": "books", "📘": "book", "🧮": "calc", "💡": "bulb",
+    "📊": "chart", "🎯": "target", "🔍": "search", "🌙": "moon", "☀️": "sun", "☀": "sun",
+    "💬": "chat", "🔒": "lock", "🔐": "lock", "🃏": "cards", "📒": "notebook", "📋": "clipboard",
+    "🔊": "speaker", "🖍️": "highlighter", "🖍": "highlighter", "⚠️": "warn", "⚠": "warn",
+    "🔀": "shuffle", "🔄": "flip", "🔁": "flip", "✅": "check", "❌": "cross",
+    "😵": "retry", "💤": "sleep", "⏳": "hourglass", "⏸️": "pause", "⏸": "pause",
+    "⏹️": "stop", "⏹": "stop", "👁️": "eye", "👁": "eye", "🏆": "trophy",
+    "🎉": "sparkle", "✨": "sparkle", "🎆": "sparkle", "📌": "pin", "🗺️": "map", "🗺": "map",
+    "📝": "edit", "ℹ️": "info", "ℹ": "info", "🚩": "flagmark", "🏳️": "flagmark", "🏳": "flagmark",
+    "⏰": "clock", "⏱️": "clock", "⏱": "clock", "⛔": "ban", "💾": "save",
+    "📥": "download", "🎲": "dice", "🤖": "bot",
+  };
+  const EMOJI_RE = new RegExp(
+    "(" + Object.keys(EMOJI_MAP).sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")",
+    "g"
+  );
+  FA.ico = function (name, cls) {
+    const body = ICO_BODY[name];
+    if (!body) return "";
+    return `<svg class="fa-ico fa-ico-${name}${cls ? " " + cls : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  };
+  FA.upgradeIcons = function (root) {
+    if (typeof document === "undefined" || !document.createTreeWalker) return;
+    root = root || document.body;
+    if (!root) return;
+    const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SELECT", "OPTION", "CODE", "PRE", "SVG", "TITLE"]);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (!n.nodeValue || !EMOJI_RE.test(n.nodeValue)) continue;
+      EMOJI_RE.lastIndex = 0;
+      const p = n.parentElement;
+      if (!p || SKIP.has(p.tagName) || p.closest("svg,code,pre,textarea,select,option")) continue;
+      nodes.push(n);
+    }
+    nodes.forEach((tn) => {
+      const text = tn.nodeValue;
+      EMOJI_RE.lastIndex = 0;
+      const frag = document.createDocumentFragment();
+      let last = 0, m;
+      while ((m = EMOJI_RE.exec(text))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const name = EMOJI_MAP[m[0]];
+        const wrap = document.createElement("span");
+        wrap.innerHTML = FA.ico(name);
+        if (wrap.firstChild) frag.appendChild(wrap.firstChild);
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+    });
+  };
+  if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
+    let scheduled = false;
+    const run = () => { scheduled = false; FA.upgradeIcons(document.body); };
+    const kick = () => { if (!scheduled) { scheduled = true; requestAnimationFrame(run); } };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", kick);
+    else kick();
+    const mo = new MutationObserver(kick);
+    const startObs = () => { if (document.body) mo.observe(document.body, { childList: true, subtree: true, characterData: true }); };
+    if (document.body) startObs();
+    else document.addEventListener("DOMContentLoaded", startObs);
+  }
 })();

@@ -46,7 +46,7 @@
     const mDone = (window.FA_MOCK || []).flatMap((m) => mh[m.id] || []).filter((x) => x.status === "done" && !x.speakPending);
     const vocabAll = VOCAB_TOTAL + (window.FA_VOCAB_INDEX || []).reduce((n, d) => n + d.n, 0);
     const starN = Object.keys(FA.store.get("fc-starred", {}) || {}).length;
-    const wrongN = FA.store.get("wrongbook", []).length;
+    const wrongN = FA.getWrongbook().length;
     const tile = (href, ic, name, val, sub, pct) => `<a class="card rm-lib" href="${href}">
         <span class="rm-lib-ic">${ic}</span>
         <div style="min-width:0;flex:1"><b>${name}</b><div class="rm-lib-val">${val}</div><div class="muted rm-lib-sub">${sub}</div>
@@ -56,7 +56,7 @@
       tile("exam.html#/mock", "🏁", "Full Test", mDone.length ? `${Math.max(...mDone.map((x) => x.overall))}<small>/200</small>` : `<small>Chưa thử</small>`, mDone.length ? `Overall cao nhất · ${mDone.length} lượt` : "Thi trọn 5 phần như thật", null),
       r.grammarTotal ? tile(r.grammarNext || "grammar.html", "📘", "Ngữ pháp", `${r.grammarN}<small>/${r.grammarTotal} chủ điểm</small>`, r.grammarBelow ? `Nên ôn chắc cấp ${r.grammarBelow}` : "A1 → C2", (r.grammarN / r.grammarTotal) * 100) : "",
       tile("flashcards.html", "🃏", "Từ vựng", `${r.fcN.toLocaleString("vi-VN")}<small>/${vocabAll.toLocaleString("vi-VN")} từ</small>`, "Bộ CEFR A1–C2 + 23 chủ đề", (r.fcN / vocabAll) * 100),
-      tile(starN ? "flashcards.html#starred" : "flashcards.html", "⭐", "Từ khó của tôi", `${starN}<small> từ</small>`, starN ? "Ôn riêng các từ đã gắn sao" : "Bấm ☆ khi học thẻ để gom vào", null),
+      tile(starN ? "flashcards.html#starred" : "flashcards.html", "⭐", "Từ đã lưu", `${starN}<small> từ</small>`, starN ? "Ôn riêng các từ đã gắn sao" : "Bấm ☆ khi học thẻ để gom vào", null),
       tile(wrongN ? "exam.html#/gym/wrong" : "exam.html#/gym", "📒", "Sổ câu sai", `${wrongN}<small> câu</small>`, wrongN ? "Ôn lại đến khi làm đúng" : "Câu làm sai sẽ tự lưu vào đây", null),
       tile("tips.html", "💡", "Lộ trình mẹo", `${r.tipN}<small>/${TIPS_TOTAL} mẹo</small>`, "Mẹo làm bài từng kỹ năng", (r.tipN / TIPS_TOTAL) * 100),
     ].join("");
@@ -97,7 +97,7 @@
     const r = snapshot();
     const g = goalNow();
     const saved = FA.store.get("roadmap", null);
-    const wrongN = FA.store.get("wrongbook", []).length;
+    const wrongN = FA.getWrongbook().length;
     const dr = drafts();
     const maxDay = Math.max(1, ...r.days.map((d) => d.n));
     const wk = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];

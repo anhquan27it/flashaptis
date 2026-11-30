@@ -334,6 +334,118 @@ test("FA.speakAI (speaking-grader.js): đếm từ và chỉ bật khi có AI + 
   assert.equal(FA.speakAI.supported(), false); // Node không có SpeechRecognition
 });
 
+test("Speaking phân biệt điểm AI, câu bỏ trống và câu chưa chấm được", () => {
+  const steps = [{ part: 1 }, { part: 1 }, { part: 2 }, { part: 3 }, { part: 4 }];
+  const result = FA.speakAI.summarize(steps, [true, false, true, true, false], {
+    0: { score: 4.5, comment: "Đúng trọng tâm." }, 1: { score: 5 }, 2: { score: 0 },
+  });
+  assert.deepEqual(Array.from(result.questions, (q) => [q.status, q.score]), [
+    ["graded", 4.5], ["blank", 0], ["graded", 0], ["ungraded", null], ["blank", 0],
+  ]);
+  assert.deepEqual(Array.from(result.rates), [2.25, 0, 0, 0]);
+  assert.equal(result.pending, true);
+  const blank = FA.speakAI.summarize(steps, steps.map(() => false));
+  assert.equal(blank.pending, false);
+  assert.equal(blank.rates.reduce((sum, score) => sum + score, 0), 0);
+});
+
+test("Speaking chế độ tự chấm (không AI) hiển thị đúng giao diện, cho phép chấm 0–5 và lưu speakRate", () => {
+  const s2 = createSandbox();
+  const noop = { onclick: null, style: { setProperty() {} }, textContent: "", innerHTML: "", classList: { toggle() {}, add() {}, remove() {} } };
+  const replayBtn = { dataset: { replay: "0" }, onclick: null };
+  const rateInputs = [0, 1, 2, 3].map((k) => ({ dataset: { selfRate: String(k) }, value: "0", oninput: null }));
+  const valEls = [0, 1, 2, 3].map(() => ({ textContent: "" }));
+  const totalEl = { textContent: "" }, cefrEl = { textContent: "" }, saveBtn = { onclick: null };
+  const reviewEl = {
+    innerHTML: "",
+    querySelectorAll: (sel) => (sel === "[data-self-rate]" ? rateInputs : []),
+    querySelector: (sel) => {
+      if (sel === "[data-self-total]") return totalEl;
+      if (sel === "[data-self-cefr]") return cefrEl;
+      if (sel === "[data-save-self]") return saveBtn;
+      const m = /^\[data-self-value="(\d)"\]$/.exec(sel);
+      return m ? valEls[+m[1]] : null;
+    },
+  };
+  const appEl = {
+    id: "app", innerHTML: "",
+    querySelectorAll: (sel) => (sel === "[data-replay]" ? [replayBtn] : []),
+    querySelector: (sel) => (sel === "#review" ? reviewEl : noop),
+  };
+  s2.document.getElementById = (id) => (id === "app" ? appEl : null);
+  s2.location.hash = "#/speaking/s1";
+  s2.scrollTo = () => {};
+  loadScripts(s2, [
+    "public/assets/js/core/common.js",
+    ...["grammar", "reading", "listening", "writing", "speaking"].map((name) => "public/data/" + name + ".js"),
+    "public/assets/js/grading/speaking-grader.js",
+  ]);
+  s2.FA.saveAttempt("speaking", "s1", 0, {
+    cefr: "A0",
+    ans: { rates: [0, 0, 0, 0], responses: Array(10).fill(true), selfMode: true },
+  });
+  loadScripts(s2, ["public/assets/js/pages/exam.js"]);
+  assert.ok(typeof replayBtn.onclick === "function");
+  replayBtn.onclick();
+  assert.match(reviewEl.innerHTML, /Tự chấm Speaking/);
+  assert.match(reviewEl.innerHTML, /min="0" max="5" step="1"/);
+  assert.match(reviewEl.innerHTML, /id="selfCefr"/);
+  assert.doesNotMatch(reviewEl.innerHTML, /AI chưa chấm được/);
+  assert.match(reviewEl.innerHTML, /3 câu về bản thân/);
+  [4, 3, 4, 3].forEach((v, k) => { rateInputs[k].value = String(v); rateInputs[k].oninput(); });
+  assert.equal(totalEl.textContent, 35);
+  assert.equal(cefrEl.textContent, "B1");
+  saveBtn.onclick();
+  assert.equal(s2.FA.getAttempts("speaking", "s1")[0].score, 35);
+  assert.deepEqual(Array.from(s2.FA.getAttempts("speaking", "s1")[0].ans.manualRates), [4, 3, 4, 3]);
+  assert.deepEqual(Array.from(s2.FA.store.get("speakRate:s1", [])), [4, 3, 4, 3]);
+
+  // Lượt AI chấm dở (câu 0 có AI, câu 1 bỏ trống, câu 2 lỗi AI) vẫn giữ nguyên thông báo AI khi xem lại
+  s2.FA.saveAttempt("speaking", "s1", 10, {
+    cefr: "A1",
+    ans: {
+      rates: [2.25, 0, 0, 0],
+      responses: [true, false, true, false, false, false, false, false, false, false],
+      trans: ["Hello everyone", "", "I see a park"],
+      ai: { items: { 0: { score: 4.5, comment: "Trả lời tốt." } }, model: "test-model" },
+    },
+  });
+  loadScripts(s2, ["public/assets/js/pages/exam.js"]);
+  replayBtn.onclick();
+  assert.match(reviewEl.innerHTML, /<b>AI chấm: 4\.5\/5<\/b> — Trả lời tốt\./);
+  assert.match(reviewEl.innerHTML, /0\/5.*Chưa hoàn thành/);
+  assert.match(reviewEl.innerHTML, /AI chưa chấm được/);
+  assert.match(reviewEl.innerHTML, /Tự chấm Speaking/, "AI chấm dở vẫn hiện phần tự chấm bù");
+
+  // Lượt AI đã chấm xong toàn bộ câu trả lời → ẩn hẳn phần tự chấm Speaking
+  s2.FA.saveAttempt("speaking", "s1", 35, {
+    cefr: "B2",
+    ans: {
+      rates: [4.5, 0, 0, 0],
+      responses: [true, false, false, false, false, false, false, false, false, false],
+      trans: ["Hello everyone, my family has four people."],
+      ai: { items: { 0: { score: 4.5, comment: "Trả lời tốt." } }, model: "test-model" },
+    },
+  });
+  loadScripts(s2, ["public/assets/js/pages/exam.js"]);
+  replayBtn.onclick();
+  assert.match(reviewEl.innerHTML, /<b>AI chấm: 4\.5\/5<\/b> — Trả lời tốt\./);
+  assert.ok(!reviewEl.innerHTML.includes("Tự chấm Speaking"), "AI đã chấm xong thì bỏ phần tự chấm Speaking");
+});
+
+test("Speaking thêm dấu câu và thay nhận xét AI bị mất dấu tiếng Việt", () => {
+  const steps = [{ part: 1 }, { part: 1 }, { part: 1 }];
+  const { questions } = FA.speakAI.summarize(steps, [true, true, true], {
+    0: { score: 2, comment: "Banjowi tra loi hoi qua ngan va thieu chi tiet de phat trien y." },
+    1: { score: 3, comment: "  bạn   đã trả lời được ý chính  " },
+    2: { score: 4, comment: "Bạn đã phát triển ý rõ ràng." },
+  });
+  assert.match(questions[0].comment, /^Bạn có thể .*\.$/u);
+  assert.equal(questions[0].score, 2);
+  assert.equal(questions[1].comment, "Bạn đã trả lời được ý chính.");
+  assert.equal(questions[2].comment, "Bạn đã phát triển ý rõ ràng.");
+});
+
 test("exam.js hiển thị Hub và Bảng tiến độ (#/progress) tính đúng Overall CEFR", () => {
   const s2 = createSandbox();
   const appEl = {
@@ -362,6 +474,67 @@ test("exam.js hiển thị Hub và Bảng tiến độ (#/progress) tính đúng
   assert.ok(appEl.innerHTML.includes("Bảng tiến độ học tập"));
   assert.ok(appEl.innerHTML.includes("<b>134</b><span>/200</span>"));
   assert.ok(appEl.innerHTML.includes("còn 26 điểm lên C1"));
+});
+
+test("Sổ câu sai vẫn hiện danh sách khi dữ liệu cũ có mục đã gỡ", () => {
+  const s2 = createSandbox();
+  const control = { onclick: null };
+  const body = { innerHTML: "", querySelector: () => control, querySelectorAll: () => [] };
+  const app = { innerHTML: "", querySelector: (sel) => sel === "#gymBody" ? body : null, querySelectorAll: () => [] };
+  s2.document.getElementById = (id) => id === "app" ? app : null;
+  s2.location.hash = "#/gym/wrong";
+  s2.scrollTo = () => {};
+  loadScripts(s2, [
+    "public/assets/js/core/common.js",
+    ...["grammar", "reading", "listening", "writing", "speaking"].map((name) => "public/data/" + name + ".js"),
+  ]);
+  const question = { id: "l1-p0-i10", src: "Listening · Đề 1", q: "Which room is the meeting in?", o: ["Room 401", "Room 104"], a: 0 };
+  const legacy = [null, { id: "l1-p0-i9", removed: true }, question];
+  s2.FA.store.set("wrongbook", legacy);
+  loadScripts(s2, ["public/assets/js/pages/exam.js"]);
+  assert.match(app.innerHTML, /Sổ câu sai \(1\)/);
+  assert.match(body.innerHTML, /Which room is the meeting in\?/);
+  assert.match(body.innerHTML, /Đáp án: Room 401/);
+  assert.equal(s2.FA.store.get("wrongbook", []).length, legacy.length);
+  s2.FA.addWrong({ ...question, id: "l1-p0-i9" });
+  assert.equal(s2.FA.getWrongbook().length, 2);
+});
+
+test("Sổ câu sai mở đúng lượt đã lưu và cuộn đến câu Listening bị sai", () => {
+  const s2 = createSandbox();
+  const control = { onclick: null };
+  let focused = false, scrolled = false;
+  const target = { dataset: { reviewQuestion: "l1-p0-i10" }, classList: { add() {} }, setAttribute() {}, focus() { focused = true; }, scrollIntoView() { scrolled = true; } };
+  const body = { innerHTML: "", querySelector: () => control, querySelectorAll: () => [] };
+  const review = { innerHTML: "", querySelectorAll: (sel) => sel === "[data-review-question]" ? [target] : [] };
+  const app = { innerHTML: "", querySelector: (sel) => sel === "#gymBody" ? body : sel === "#review" ? review : control, querySelectorAll: () => [] };
+  s2.document.getElementById = (id) => id === "app" ? app : null;
+  s2.location.hash = "#/gym/wrong";
+  s2.scrollTo = () => {};
+  loadScripts(s2, [
+    "public/assets/js/core/common.js",
+    ...["grammar", "reading", "listening", "writing", "speaking"].map((name) => "public/data/" + name + ".js"),
+  ]);
+  const question = s2.FA_LISTENING[0].parts[0].items[10];
+  const item = { ...question, id: target.dataset.reviewQuestion, src: "Listening · Đề 1" };
+  const ans = Array(17).fill(null);
+  ans[10] = "Room 104";
+  const savedAt = s2.FA.saveAttempt("listening", "l1", 6, { ans: ans.slice() });
+  ans[10] = "Room 140";
+  s2.FA.saveAttempt("listening", "l1", 8, { ans: ans.slice() });
+  ans[10] = "Room 401";
+  s2.FA.saveAttempt("listening", "l1", 10, { ans: ans.slice() });
+  s2.FA.addWrong(item);
+  s2.FA.addWrong({ ...item, attemptAt: savedAt });
+  loadScripts(s2, ["public/assets/js/pages/exam.js"]);
+  const url = "#/gym/wrong/" + item.id + "/" + savedAt;
+  assert.ok(body.innerHTML.includes('href="' + url + '"'));
+  s2.location.hash = url;
+  loadScripts(s2, ["public/assets/js/pages/exam.js"]);
+  assert.match(app.innerHTML, /Về Sổ câu sai/);
+  assert.match(review.innerHTML, /class="opt wrong"[^>]*><span[^>]*>[^<]+<\/span>Room 104/);
+  assert.ok(focused && scrolled);
+  assert.equal(s2.FA.getAttempts("listening", "l1").length, 3);
 });
 
 test("FA.roadmap: ngưỡng mục tiêu, tick lộ trình theo bài đã làm, chuỗi ngày và giới hạn đề Free", () => {
@@ -527,6 +700,39 @@ test("FA.roadmap: có dữ liệu Học ngữ pháp + Full Test thì thêm việ
   assert.equal(r.grammarN, 2);
   const r2 = FA.roadmap.compute(Object.assign({}, base, { grammarIndex: GI, grammarDone: {}, mockAvail: 2, mockDone: 1 }));
   assert.equal(r2.stages[3].tasks.find((x) => x.id === "mock").done, true);
+});
+
+test("FA.spell: nhận diện địa danh Việt Nam (Da Nang…) và hỗ trợ bỏ qua / hoàn tác", () => {
+  const s2 = createSandbox();
+  loadScripts(s2, ["public/assets/js/core/common.js", "public/assets/js/grading/spellcheck.js"]);
+  const sp = s2.FA.spell;
+  assert.equal(sp.isProperNoun("Da Nang", { kind: "Spelling", start: 0, end: 2, problem: "Da" }), true, "Da trong Da Nang đầu câu không bị báo lỗi");
+  assert.equal(sp.isProperNoun("Da Nang is a coastal city.", { kind: "Spelling", start: 0, end: 2, problem: "Da" }), true);
+  assert.equal(sp.isProperNoun("Ho Chi Minh City", { kind: "Spelling", start: 0, end: 2, problem: "Ho" }), true);
+  assert.equal(sp.isProperNoun("Helo world", { kind: "Spelling", start: 0, end: 4, problem: "Helo" }), false, "lỗi chính tả thật đầu câu vẫn bị bắt");
+  const issues = [{ kind: "Spelling", problem: "Bana" }];
+  sp.addIgnored("Bana");
+  assert.equal(sp.filterIgnored(issues).length, 0, "bỏ qua lọc lỗi ra khỏi danh sách");
+  sp.removeIgnored("Bana");
+  assert.equal(sp.filterIgnored(issues).length, 1, "hoàn tác khôi phục lại lỗi");
+  for (const r of FA_READING) {
+    assert.ok(r.parts.every((p) => !/^Part 5\b/.test(p.title)), `${r.id}: không được ghi Part 5 (Reading Aptis chỉ có 4 part)`);
+  }
+});
+
+test("FA_STATS (data/stats.js): khớp 100% với số lượng thực tế trong ngân hàng đề", () => {
+  const s2 = createSandbox();
+  loadScripts(s2, ["public/data/stats.js"]);
+  const st = s2.FA_STATS;
+  assert.ok(st && typeof st === "object", "thiếu FA_STATS");
+  assert.equal(st.grammarQuestions, FA_GRAMMAR.reduce((n, t) => n + t.questions.length, 0));
+  assert.equal(st.grammarTests, FA_GRAMMAR.length);
+  assert.equal(st.readingTests, FA_READING.length);
+  assert.equal(st.listeningTests, FA_LISTENING.length);
+  assert.equal(st.writingTests, FA_WRITING.length);
+  assert.equal(st.speakingTests, FA_SPEAKING.length);
+  assert.equal(st.mockTests, FA_MOCK.length);
+  assert.equal(st.vocabCards, FA_VOCAB.reduce((n, d) => n + d.cards.length, 0) + FA_VOCAB_INDEX.reduce((n, d) => n + d.n, 0));
 });
 
 if (process.exitCode) {
